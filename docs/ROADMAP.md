@@ -1,0 +1,32 @@
+# Implementation Roadmap
+
+## Phase 0 — Foundation
+Architecture, privacy boundary, evidence schema, test plan. Exit: docs reviewed and platform assumptions checked.
+
+## Phase 1 — Buildable Android shell
+Kotlin app, Gradle wrapper, pinned plugin/toolchain versions, Compose screens, Room database, unit tests and GitHub Actions debug build. Exit: clean checkout builds and installs on target device; no secrets committed.
+
+## Phase 2 — Device profile and telemetry
+Device/build/API profile; display properties where accessible; battery, thermal, memory and rendering observations where supported; configurable sampling and monitor-overhead measurement. Exit: every metric has source, unit, availability status and device validation.
+
+## Phase 3 — Session recording
+Session lifecycle, recovery after process death, notes, timeline, Room persistence, JSON/CSV export and deletion. Exit: interrupted sessions are marked incomplete; exports validate against schema.
+
+## Phase 4 — Consent-based screen evidence
+MediaProjection consent, Android 14+ foreground service requirements, persistent notification, visible capture status, throttled frames, bounded buffers, stop callbacks and retention controls. Exit: consent required per session; stop/revoke releases resources; no automatic upload.
+
+## Phase 5 — Evidence review
+Frame timeline, manual annotations, generic visual assistance and confidence display. Custom ML only after labelled data governance and held-out evaluation. Exit: precision/recall and confidence calibration reported; uncertain results remain uncertain.
+
+## Phase 6 — Hardening
+Battery/thermal/storage tests, accessibility, localization, dependency/license review, manifest permission review, secure release signing and privacy disclosure review. Exit: reproducible build and release checklist complete.
+
+## Priority
+1. Reproducible build.
+2. Trustworthy device evidence.
+3. Reliable session storage.
+4. Consent-based screen evidence.
+5. Validated visual review.
+6. Performance and release hardening.
+
+Do not start custom ML before the evidence pipeline and evaluation dataset are ready.
