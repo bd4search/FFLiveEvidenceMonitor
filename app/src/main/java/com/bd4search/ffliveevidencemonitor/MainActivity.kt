@@ -30,12 +30,15 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFFF4F6FA.toInt())
         }
         root.addView(TextView(this).apply {
-            text = "FF Live Evidence Monitor"; textSize = 24f
+            text = "FF Live Evidence Monitor"
+            textSize = 24f
             setTextColor(0xFF152238.toInt())
         }, matchWrap())
         root.addView(TextView(this).apply {
-            text = "Device diagnostics • Local session evidence"; textSize = 14f
-            setTextColor(0xFF526176.toInt()); setPadding(0, 6, 0, 20)
+            text = "Device diagnostics • Local session evidence"
+            textSize = 14f
+            setTextColor(0xFF526176.toInt())
+            setPadding(0, 6, 0, 20)
         }, matchWrap())
         root.addView(sectionTitle("DEVICE PROFILE"), matchWrap())
         root.addView(infoCard(collectDeviceProfile().toDisplayText()), matchWrap())
@@ -51,7 +54,9 @@ class MainActivity : Activity() {
         root.addView(sessionButton, matchWrap().apply { topMargin = 10 })
         root.addView(TextView(this).apply {
             text = "Foundation build. Screen capture, background monitoring, network access and integrations are not enabled. Readings are limited to information exposed by Android."
-            textSize = 12f; setTextColor(0xFF65748A.toInt()); setPadding(2, 20, 2, 0)
+            textSize = 12f
+            setTextColor(0xFF65748A.toInt())
+            setPadding(2, 20, 2, 0)
         }, matchWrap())
         scroll.addView(root)
         setContentView(scroll)
@@ -59,19 +64,25 @@ class MainActivity : Activity() {
 
     private fun collectDeviceProfile(): DeviceProfile {
         val metrics = resources.displayMetrics
-        val refreshRate = if (android.os.Build.VERSION.SDK_INT >= 30) display?.refreshRate else {
-            @Suppress("DEPRECATION")
-            windowManager.defaultDisplay.refreshRate
+        val refreshRate = if (android.os.Build.VERSION.SDK_INT >= 30) {
+            display?.refreshRate
+        } else {
+            legacyRefreshRate()
         }
         return DeviceProfile(
             manufacturer = android.os.Build.MANUFACTURER.orUnknown(),
             model = android.os.Build.MODEL.orUnknown(),
             androidRelease = android.os.Build.VERSION.RELEASE.orUnknown(),
             apiLevel = android.os.Build.VERSION.SDK_INT,
-            displayWidthPx = metrics.widthPixels, displayHeightPx = metrics.heightPixels,
-            densityDpi = metrics.densityDpi, refreshRateHz = refreshRate
+            displayWidthPx = metrics.widthPixels,
+            displayHeightPx = metrics.heightPixels,
+            densityDpi = metrics.densityDpi,
+            refreshRateHz = refreshRate
         )
     }
+
+    @Suppress("DEPRECATION")
+    private fun legacyRefreshRate(): Float = windowManager.defaultDisplay.refreshRate
 
     private fun readBatteryStatus(): String {
         val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -83,7 +94,7 @@ class MainActivity : Activity() {
         val percent = (level * 100) / scale
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
-        return "$"+"percent% • $"+"{if (charging) "Charging or full" else "Not charging"}"
+        return "${percent}% • ${if (charging) "Charging or full" else "Not charging"}"
     }
 
     private fun toggleSession() {
@@ -93,21 +104,31 @@ class MainActivity : Activity() {
             sessionButton.text = "Stop session"
         } else {
             val duration = sessionClock.stop(now) ?: 0L
-            sessionStatus.text = "Session stopped • Duration: $"+"{duration / 1000}s"
+            sessionStatus.text = "Session stopped • Duration: ${duration / 1000}s"
             sessionButton.text = "Start local session"
         }
     }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
-        text = value; textSize = 12f; letterSpacing = 0.08f
+        text = value
+        textSize = 12f
+        letterSpacing = 0.08f
         setTextColor(0xFF526176.toInt())
     }
+
     private fun infoCard(value: String) = TextView(this).apply {
-        text = value; textSize = 16f; setTextColor(0xFF202B3C.toInt())
-        setPadding(16, 16, 16, 16); setBackgroundColor(0xFFFFFFFF.toInt())
+        text = value
+        textSize = 16f
+        setTextColor(0xFF202B3C.toInt())
+        setPadding(16, 16, 16, 16)
+        setBackgroundColor(0xFFFFFFFF.toInt())
     }
+
     private fun matchWrap() = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
     )
-    private fun String?.orUnknown(): String = this?.takeIf { it.isNotBlank() } ?: "Unknown"
+
+    private fun String?.orUnknown(): String =
+        this?.takeIf { it.isNotBlank() } ?: "Unknown"
 }
