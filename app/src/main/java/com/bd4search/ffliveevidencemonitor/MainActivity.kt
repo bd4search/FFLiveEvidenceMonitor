@@ -14,8 +14,11 @@ import android.widget.TextView
 
 class MainActivity : Activity() {
     private val sessionClock = SessionClock()
+    private val evidenceStore = EvidenceSessionStore()
     private lateinit var sessionStatus: TextView
+    private lateinit var evidenceStatus: TextView
     private lateinit var sessionButton: Button
+    private lateinit var checkpointButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,8 +55,23 @@ class MainActivity : Activity() {
             setOnClickListener { toggleSession() }
         }
         root.addView(sessionButton, matchWrap().apply { topMargin = 10 })
+
+        root.addView(sectionTitle("LOCAL EVIDENCE").apply { setPadding(2, 18, 2, 8) }, matchWrap())
+        evidenceStatus = infoCard("0 records • Stored in memory for this app session")
+        root.addView(evidenceStatus, matchWrap())
+        checkpointButton = Button(this).apply {
+            text = "Add manual checkpoint"
+            isEnabled = false
+            setOnClickListener {
+                val nowElapsed = SystemClock.elapsedRealtime()
+                val added = evidenceStore.addCheckpoint(System.currentTimeMillis(), nowElapsed)
+                if (added) updateEvidenceStatus()
+            }
+        }
+        root.addView(checkpointButton, matchWrap().apply { topMargin = 8 })
+
         root.addView(TextView(this).apply {
-            text = "Foundation build. Screen capture, background monitoring, network access and integrations are not enabled. Readings are limited to information exposed by Android."
+            text = "Evidence Engine foundation. Records are local and temporary; they are cleared when the app process ends. No screen capture, background monitoring, network access or game integration is enabled. A checkpoint is explicitly user-marked, not a verified game event."
             textSize = 12f
             setTextColor(0xFF65748A.toInt())
             setPadding(2, 20, 2, 0)
@@ -98,15 +116,26 @@ class MainActivity : Activity() {
     }
 
     private fun toggleSession() {
-        val now = SystemClock.elapsedRealtime()
-        if (sessionClock.start(now)) {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowWall = System.currentTimeMillis()
+        if (sessionClock.start(nowElapsed)) {
+            evidenceStore.startSession(nowWall, nowElapsed)
             sessionStatus.text = "Session active • Local timer running"
             sessionButton.text = "Stop session"
+            checkpointButton.isEnabled = true
+            updateEvidenceStatus()
         } else {
-            val duration = sessionClock.stop(now) ?: 0L
+            val duration = sessionClock.stop(nowElapsed) ?: 0L
+            evidenceStore.stopSession(nowWall, nowElapsed)
             sessionStatus.text = "Session stopped • Duration: ${duration / 1000}s"
             sessionButton.text = "Start local session"
+            checkpointButton.isEnabled = false
+            updateEvidenceStatus()
         }
+    }
+
+    private fun updateEvidenceStatus() {
+        evidenceStatus.text = "${evidenceStore.recordCount} records • Temporary local memory"
     }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
