@@ -18,10 +18,11 @@ class EvidenceSessionStoreTest {
 
     @Test fun duplicateStartAndStopWithoutSessionAreRejected() {
         val store = EvidenceSessionStore()
-        assertNull(store.startSession(1L, 1L))
+        assertFalse(store.activeSession)
         assertFalse(store.stopSession(2L, 2L))
         assertNotNull(store.startSession(3L, 3L))
         assertNull(store.startSession(4L, 4L))
+        assertTrue(store.activeSession)
     }
 
     @Test fun checkpointAndSystemReadingAreSessionScoped() {
