@@ -15,10 +15,13 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private val sessionClock = SessionClock()
     private val evidenceStore = EvidenceSessionStore()
+    private val performanceReader by lazy { DevicePerformanceReader(this) }
     private lateinit var sessionStatus: TextView
     private lateinit var evidenceStatus: TextView
+    private lateinit var performanceStatus: TextView
     private lateinit var sessionButton: Button
     private lateinit var checkpointButton: Button
+    private lateinit var captureButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +59,16 @@ class MainActivity : Activity() {
         }
         root.addView(sessionButton, matchWrap().apply { topMargin = 10 })
 
+        root.addView(sectionTitle("DEVICE PERFORMANCE").apply { setPadding(2, 18, 2, 8) }, matchWrap())
+        performanceStatus = infoCard("No diagnostic sample captured")
+        root.addView(performanceStatus, matchWrap())
+        captureButton = Button(this).apply {
+            text = "Capture device diagnostics"
+            isEnabled = false
+            setOnClickListener { capturePerformanceSnapshot() }
+        }
+        root.addView(captureButton, matchWrap().apply { topMargin = 8 })
+
         root.addView(sectionTitle("LOCAL EVIDENCE").apply { setPadding(2, 18, 2, 8) }, matchWrap())
         evidenceStatus = infoCard("0 records • Stored in memory for this app session")
         root.addView(evidenceStatus, matchWrap())
@@ -71,7 +84,7 @@ class MainActivity : Activity() {
         root.addView(checkpointButton, matchWrap().apply { topMargin = 8 })
 
         root.addView(TextView(this).apply {
-            text = "Evidence Engine foundation. Records are local and temporary; they are cleared when the app process ends. No screen capture, background monitoring, network access or game integration is enabled. A checkpoint is explicitly user-marked, not a verified game event."
+            text = "Phase 2 diagnostics read public Android APIs. App CPU time is cumulative for this app process, not a CPU percentage. Thermal and battery temperature readings may be unavailable on some devices. No game process, hidden touch data or server-side game state is measured. Records remain temporary in memory in this build."
             textSize = 12f
             setTextColor(0xFF65748A.toInt())
             setPadding(2, 20, 2, 0)
@@ -123,6 +136,7 @@ class MainActivity : Activity() {
             sessionStatus.text = "Session active • Local timer running"
             sessionButton.text = "Stop session"
             checkpointButton.isEnabled = true
+            captureButton.isEnabled = true
             updateEvidenceStatus()
         } else {
             val duration = sessionClock.stop(nowElapsed) ?: 0L
@@ -130,8 +144,37 @@ class MainActivity : Activity() {
             sessionStatus.text = "Session stopped • Duration: ${duration / 1000}s"
             sessionButton.text = "Start local session"
             checkpointButton.isEnabled = false
+            captureButton.isEnabled = false
             updateEvidenceStatus()
         }
+    }
+
+    private fun capturePerformanceSnapshot() {
+        if (!sessionClock.isRunning) return
+        val sample = performanceReader.capture()
+        fun add(metric: String, value: String?, unit: String?, method: String) {
+            evidenceStore.addSystemReading(
+                metric = metric,
+                value = value,
+                unit = unit,
+                status = if (value == null) EvidenceStatus.UNAVAILABLE else EvidenceStatus.OK,
+                method = method,
+                wallTimeMs = sample.capturedAtUtcMs,
+                elapsedRealtimeMs = sample.elapsedRealtimeMs
+            )
+        }
+        add("device.battery.level", sample.batteryPercent?.toString(), "percent", "BatteryManager")
+        add("device.battery.temperature", sample.batteryTemperatureC?.toString(), "celsius", "ACTION_BATTERY_CHANGED")
+        add("device.thermal.status", sample.thermalStatus, null, "PowerManager.currentThermalStatus")
+        add("app.process.cpu_time", sample.appProcessCpuTimeMs.toString(), "ms", "Process.getElapsedCpuTime")
+        performanceStatus.text = buildString {
+            appendLine("Captured at UTC ms: ${sample.capturedAtUtcMs}")
+            appendLine("Battery: ${sample.batteryPercent?.let { "${it}%" } ?: "Unavailable"}")
+            appendLine("Battery temperature: ${sample.batteryTemperatureC?.let { "${it}°C" } ?: "Unavailable"}")
+            appendLine("Thermal status: ${sample.thermalStatus ?: "Unavailable"}")
+            append("App process CPU time: ${sample.appProcessCpuTimeMs} ms (cumulative)")
+        }
+        updateEvidenceStatus()
     }
 
     private fun updateEvidenceStatus() {
