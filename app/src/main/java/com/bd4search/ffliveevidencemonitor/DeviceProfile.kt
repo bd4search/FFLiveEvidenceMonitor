@@ -11,11 +11,11 @@ data class DeviceProfile(
     val refreshRateHz: Float?
 ) {
     fun toDisplayText(): String = buildString {
-        appendLine("$"+"manufacturer $model")
-        appendLine("Android $ "+"androidRelease (API $ "+"apiLevel)")
-        appendLine("Display: $ "+"displayWidthPx × $ "+"displayHeightPx px")
-        appendLine("Density: $ "+"densityDpi dpi")
+        appendLine("$manufacturer $model")
+        appendLine("Android ${androidRelease} (API ${apiLevel})")
+        appendLine("Display: ${displayWidthPx} × ${displayHeightPx} px")
+        appendLine("Density: ${densityDpi} dpi")
         val refresh = refreshRateHz?.let { "%.1f Hz".format(it) } ?: "Unavailable"
-        append("Refresh capability: $ "+"refresh")
-    }.replace("$ ", "$")
+        append("Refresh capability: $refresh")
+    }
 }
