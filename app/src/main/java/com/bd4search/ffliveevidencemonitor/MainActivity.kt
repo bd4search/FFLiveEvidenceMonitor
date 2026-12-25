@@ -3,6 +3,7 @@ package com.bd4search.ffliveevidencemonitor
 import android.app.Activity
 import android.content.Intent
 import android.content.IntentFilter
+import android.view.Choreographer
 import android.os.BatteryManager
 import android.os.Bundle
 import android.os.SystemClock
@@ -15,6 +16,13 @@ import android.widget.TextView
 
 class MainActivity : Activity() {
     private val sessionClock = SessionClock()
+    private val frameTimingTracker = FrameTimingTracker()
+    private val frameCallback = Choreographer.FrameCallback { frameTimeNanos ->
+        if (sessionClock.isRunning) {
+            frameTimingTracker.onFrame(frameTimeNanos)
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
+    }
     private lateinit var evidenceStore: EvidenceSessionStore
     private lateinit var evidenceDatabase: EvidenceDatabase
     private val performanceReader by lazy { DevicePerformanceReader(this) }
@@ -153,8 +161,18 @@ class MainActivity : Activity() {
             sessionButton.text = "Stop session"
             checkpointButton.isEnabled = true
             captureButton.isEnabled = true
+            frameTimingTracker.reset()
+            Choreographer.getInstance().postFrameCallback(frameCallback)
             updateEvidenceStatus()
         } else {
+            Choreographer.getInstance().removeFrameCallback(frameCallback)
+            val frameSummary = frameTimingTracker.summary(collectDeviceProfile().refreshRateHz ?: 60f)
+            if (frameSummary != null) {
+                evidenceStore.addSystemReading("app.frame.average_ms", frameSummary.averageFrameMs.toString(), "ms", EvidenceStatus.OK, "Choreographer.FrameCallback", nowWall, nowElapsed)
+                evidenceStore.addSystemReading("app.frame.p95_ms", frameSummary.p95FrameMs.toString(), "ms", EvidenceStatus.OK, "Choreographer.FrameCallback", nowWall, nowElapsed)
+                evidenceStore.addSystemReading("app.frame.slow_count", frameSummary.slowFrameCount.toString(), "frames", EvidenceStatus.OK, "1.5x target interval threshold", nowWall, nowElapsed)
+                evidenceStore.addSystemReading("app.frame.sample_count", frameSummary.sampleCount.toString(), "frames", EvidenceStatus.OK, "Choreographer.FrameCallback", nowWall, nowElapsed)
+            }
             val duration = sessionClock.stop(nowElapsed) ?: 0L
             evidenceStore.stopSession(nowWall, nowElapsed)
             sessionStatus.text = "Session stopped • Duration: ${duration / 1000}s"
