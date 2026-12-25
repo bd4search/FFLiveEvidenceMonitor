@@ -571,9 +571,21 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_IMPORT_PROFILE && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
-                val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: throw IllegalStateException("Unable to read selected file")
-                require(json.length <= MAX_PROFILE_IMPORT_CHARS) { "Profile file is too large" }
+                val json = contentResolver.openInputStream(uri)?.use { input ->
+                    java.io.InputStreamReader(input, Charsets.UTF_8).use { reader ->
+                        val output = StringBuilder()
+                        val buffer = CharArray(4096)
+                        while (true) {
+                            val remainingWithSentinel = MAX_PROFILE_IMPORT_CHARS + 1 - output.length
+                            if (remainingWithSentinel <= 0) break
+                            val count = reader.read(buffer, 0, minOf(buffer.size, remainingWithSentinel))
+                            if (count == -1) break
+                            output.append(buffer, 0, count)
+                        }
+                        require(output.length <= MAX_PROFILE_IMPORT_CHARS) { "Profile file is too large" }
+                        output.toString()
+                    }
+                } ?: throw IllegalStateException("Unable to read selected file")
                 val imported = FreeFireSettingsProfileCodec.import(json, java.util.UUID.randomUUID().toString())
                     .copy(captureSource = SettingsCaptureSource.IMPORTED, capturedAtUtcMs = System.currentTimeMillis())
                 FreeFireSettingsProfileStore(evidenceDatabase).save(imported)
