@@ -41,7 +41,6 @@ class ScreenEvidenceService : Service() {
     private var savedFrames = 0
     private var savedBytes = 0L
     private var nextSampleAtMs = 0L
-    private var lastFrameAtMs = 0L
     private var stopping = false
 
     override fun onCreate() {
@@ -64,6 +63,7 @@ class ScreenEvidenceService : Service() {
             return START_NOT_STICKY
         }
         try {
+            restoreStorageBudget()
             startForegroundCompat()
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, resultData)
@@ -95,7 +95,7 @@ class ScreenEvidenceService : Service() {
             .setContentTitle("Screen evidence capture active")
             .setContentText("Capturing sampled frames locally. Tap Stop to end.")
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop", stopPending).build())
+            .addAction(Notification.Action.Builder(android.R.drawable.ic_media_pause, "Stop", stopPending).build())
             .build()
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
@@ -108,8 +108,11 @@ class ScreenEvidenceService : Service() {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-        val width = metrics.widthPixels.coerceAtLeast(1)
-        val height = metrics.heightPixels.coerceAtLeast(1)
+        val sourceWidth = metrics.widthPixels.coerceAtLeast(1)
+        val sourceHeight = metrics.heightPixels.coerceAtLeast(1)
+        val scale = minOf(1f, MAX_DIMENSION.toFloat() / maxOf(sourceWidth, sourceHeight).toFloat())
+        val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
+        val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
         val density = metrics.densityDpi.coerceAtLeast(1)
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         imageReader?.setOnImageAvailableListener({ reader ->
@@ -145,21 +148,13 @@ class ScreenEvidenceService : Service() {
             val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
             try {
                 val folder = File(filesDir, "screen_evidence/${sessionId}").apply { mkdirs() }
-                val maxDimension = maxOf(cropped.width, cropped.height)
-                val scale = minOf(1f, MAX_DIMENSION.toFloat() / maxDimension.toFloat())
-                val outputBitmap = if (scale < 1f) {
-                    Bitmap.createScaledBitmap(
-                        cropped,
-                        (cropped.width * scale).toInt().coerceAtLeast(1),
-                        (cropped.height * scale).toInt().coerceAtLeast(1),
-                        true
-                    )
-                } else cropped
-                val file = File(folder, "frame_${System.currentTimeMillis()}_${savedFrames + 1}.jpg")
+                val outputBitmap = cropped
+                val file = File(folder, "frame_${System.currentTimeMillis()}_${UUID.randomUUID()}.jpg")
                 try {
-                    FileOutputStream(file).use { out ->
+                    val compressed = FileOutputStream(file).use { out ->
                         outputBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
                     }
+                    if (!compressed) file.delete()
                 } finally {
                     if (outputBitmap !== cropped) outputBitmap.recycle()
                 }
@@ -193,6 +188,15 @@ class ScreenEvidenceService : Service() {
         }
     }
 
+    private fun restoreStorageBudget() {
+        val id = sessionId ?: return
+        val folder = File(filesDir, "screen_evidence/$id")
+        val existing = folder.listFiles()?.filter { it.isFile && it.extension.equals("jpg", ignoreCase = true) }.orEmpty()
+        savedFrames = existing.size
+        savedBytes = existing.sumOf { it.length() }
+        if (savedFrames >= MAX_FRAMES || savedBytes >= MAX_TOTAL_BYTES) savedFrames = MAX_FRAMES
+    }
+
     private fun stopCapture() {
         if (stopping) return
         stopping = true
@@ -204,7 +208,7 @@ class ScreenEvidenceService : Service() {
         try { imageReader?.close() } catch (_: Exception) {}
         imageReader = null
         try { activeProjection?.stop() } catch (_: Exception) {}
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
         stopSelf()
     }
 
