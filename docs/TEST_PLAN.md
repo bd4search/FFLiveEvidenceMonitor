@@ -45,3 +45,16 @@ Use consented, labelled data with documented provenance. Split by session/device
 
 ## Release
 Clean clone builds; dependency/license audit; manifest permission audit; no keys/keystores/passwords in Git; privacy disclosures match behavior; release logs sanitized; artifact version and checksum recorded.
+
+
+## Consent-based screen evidence manual validation
+- Starting screen capture without an active diagnostic session is blocked.
+- Android's system consent prompt appears for every new capture session; denial stores no screen frame.
+- On Android 14+, verify the user can choose an app window or the full display and that the selected content is what is sampled.
+- While active, a persistent foreground notification is visible and its Stop action ends projection.
+- Stopping the diagnostic session also stops screen capture.
+- System revocation, screen lock, process death and service errors release ImageReader, VirtualDisplay and MediaProjection resources.
+- Sampling is limited to one frame per second, at most 120 frames, maximum 1280 px on the longest dimension, and 32 MiB per session.
+- JPEG files remain in app-private storage; deleting a session removes its private frame directory.
+- Verify rotation and selected-window resize behavior; this remains a device-level gate before Phase 4 completion.
+- Confirm no network permission, automatic upload, hidden capture, or capture without explicit system consent.
