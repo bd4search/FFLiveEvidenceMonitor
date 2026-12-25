@@ -7,7 +7,7 @@ Initial product scope is Free Fire and Free Fire MAX only. The Android app is in
 Architecture, privacy boundary, evidence schema, test plan and reproducible CI.
 
 ## Phase 1 — Android diagnostics foundation
-Native Android UI, device profile, local sessions, SQLite evidence history, exports, consent-based bounded screen capture, release metadata checker. CI currently validates unit tests and debug APK assembly; physical-device checks remain separate.
+Native Android UI, device profile, local sessions, SQLite evidence history, exports, consent-based bounded screen capture, release metadata checker. CI validates unit tests and debug APK assembly; physical-device checks remain separate.
 
 ## Phase 2 — Free Fire settings profiles (local workflow implemented; device validation pending)
 - Capture edition (Free Fire / Free Fire MAX), user-reported game version, device profile and timestamp.
@@ -17,23 +17,23 @@ Native Android UI, device profile, local sessions, SQLite evidence history, expo
 - Validate required fields, duplicates, numeric ranges and device metadata.
 - [x] Add append-only profile revision history and optional links to saved diagnostic sessions.
 - [x] Add local profile create, edit, list, delete, revision-history and session-link UI.
-- [x] Add versioned JSON profile export and validated import with a new local ID to avoid accidental overwrite.
-- [x] Add descriptive comparison that flags edition, game-version, device, API and display-context differences.
-- [ ] Add an evidence-backed recommendation engine; do not infer causal performance from profile differences.
+- [x] Add versioned JSON profile export/import and descriptive comparison.
+- [ ] Add a profile-aware recommendation UI that preserves evidence provenance and uncertainty.
 
 ## Phase 3 — Gameplay evidence and feedback
 - Consent-based screen capture and manual frame gallery.
-- User annotation of observable issues (for example: aim movement described by the user, missed tracking, or inconsistent visual alignment).
-- Frame timestamps and event context linked to exact evidence IDs.
+- User annotation of observable issues linked to exact evidence IDs.
+- [x] Add offline deterministic Coach domain engine for cautious, reversible evidence-grounded guidance and explicit abstention.
+- [ ] Connect Coach UI to saved profile/session evidence and manual user observations.
+- [ ] Add guided touch diagnostic surface for app-local touch behavior only.
 - Do not label headshot registration or server-side outcomes from pixels alone.
-- Add a guided touch diagnostic surface for app-local touch behavior only.
 
 ## Phase 4 — Analysis and AI Coach
-- Deterministic analysis/reporting first.
-- Chat interface that answers only from available profile/evidence plus clearly labelled general guidance.
-- Explicit uncertainty and abstention when evidence is missing.
-- Custom visual model only after a consented labelled dataset, adjudication and held-out evaluation.
-- No model accuracy claims without published measured results.
+- [x] Deterministic analysis core with evidence ID traceability, invalid-sample filtering and explicit limitations.
+- [ ] Chat interface that answers only from available profile/evidence plus clearly labelled general guidance.
+- [ ] On-device or remote language model integration only after privacy, cost, safety and offline fallback review.
+- [ ] Custom visual model only after a consented labelled dataset, adjudication and held-out evaluation.
+- No model accuracy claims without published measured results. The current Coach engine is deterministic software, not a trained AI model.
 
 ## Phase 5 — Personal learning
 - User-controlled profile history, recommendations and outcome feedback.
