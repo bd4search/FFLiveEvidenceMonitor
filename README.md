@@ -12,6 +12,7 @@ A privacy-first Android companion for collecting and reviewing device-performanc
 - [x] Bounded local frame sampling and private storage.
 - [x] Evidence-linked AI assessment reliability gate with abstention rules.
 - [x] Captured-frame gallery and per-session ZIP export (JSON plus saved JPEG frames).
+- [x] Descriptive numeric session comparison for metrics shared with matching units.
 - [ ] Real-device validation across Android versions and vendors.
 - [ ] Validated game-specific visual model and labelled dataset.
 - [ ] Held-out model evaluation, confidence calibration and false-positive analysis.
