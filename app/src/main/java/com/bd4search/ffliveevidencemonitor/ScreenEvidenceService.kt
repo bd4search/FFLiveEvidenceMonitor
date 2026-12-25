@@ -57,8 +57,10 @@ class ScreenEvidenceService : Service() {
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val resultData = intent?.getParcelableExtraCompat(EXTRA_RESULT_DATA)
+        if (projection != null) return START_NOT_STICKY
         sessionId = intent?.getStringExtra(EXTRA_SESSION_ID)
-        if (resultCode != android.app.Activity.RESULT_OK || resultData == null || sessionId.isNullOrBlank()) {
+        val validSessionId = try { sessionId?.let { UUID.fromString(it); true } ?: false } catch (_: IllegalArgumentException) { false }
+        if (resultCode != android.app.Activity.RESULT_OK || resultData == null || !validSessionId) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -162,19 +164,25 @@ class ScreenEvidenceService : Service() {
                 if (fileSize > 0L && savedBytes + fileSize <= MAX_TOTAL_BYTES) {
                     savedFrames++
                     savedBytes += fileSize
-                    EvidenceDatabase(this).use { db ->
-                        db.insert(EvidenceRecord(
-                            evidenceId = UUID.randomUUID().toString(),
-                            sessionId = sessionId ?: return,
-                            timestampUtcMs = System.currentTimeMillis(),
-                            elapsedRealtimeMs = SystemClock.elapsedRealtime(),
-                            source = EvidenceSource.APP_DIAGNOSTIC,
-                            metric = "screen.sample.frame",
-                            value = file.relativeTo(filesDir).path,
-                            unit = "private_jpeg",
-                            status = EvidenceStatus.OK,
-                            method = "MediaProjection + ImageReader; 1 frame/sec; JPEG"
-                        ))
+                    try {
+                        EvidenceDatabase(this).use { db ->
+                            db.insert(EvidenceRecord(
+                                evidenceId = UUID.randomUUID().toString(),
+                                sessionId = sessionId ?: throw IllegalStateException("Missing session id"),
+                                timestampUtcMs = System.currentTimeMillis(),
+                                elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                                source = EvidenceSource.APP_DIAGNOSTIC,
+                                metric = "screen.sample.frame",
+                                value = file.relativeTo(filesDir).path,
+                                unit = "private_jpeg",
+                                status = EvidenceStatus.OK,
+                                method = "MediaProjection + ImageReader; 1 frame/sec; JPEG"
+                            ))
+                        }
+                    } catch (_: Exception) {
+                        file.delete()
+                        savedFrames = (savedFrames - 1).coerceAtLeast(0)
+                        savedBytes = (savedBytes - fileSize).coerceAtLeast(0L)
                     }
                 } else {
                     file.delete()
@@ -208,7 +216,12 @@ class ScreenEvidenceService : Service() {
         try { imageReader?.close() } catch (_: Exception) {}
         imageReader = null
         try { activeProjection?.stop() } catch (_: Exception) {}
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+        if (Build.VERSION.SDK_INT >= 24) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
         stopSelf()
     }
 
