@@ -9,7 +9,7 @@ Architecture, privacy boundary, evidence schema, test plan and reproducible CI.
 ## Phase 1 — Android diagnostics foundation
 Native Android UI, device profile, local sessions, SQLite evidence history, exports, consent-based bounded screen capture, release metadata checker. CI currently validates unit tests and debug APK assembly; physical-device checks remain separate.
 
-## Phase 2 — Free Fire settings profiles (in progress)
+## Phase 2 — Free Fire settings profiles (local workflow implemented; device validation pending)
 - Capture edition (Free Fire / Free Fire MAX), user-reported game version, device profile and timestamp.
 - Store sensitivity values with the minimum/maximum range shown in the user's game UI; never hardcode one scale across versions.
 - Capture Game Turbo / OEM gaming settings as user-entered or screenshot-reviewed observations; do not claim private settings are readable.
