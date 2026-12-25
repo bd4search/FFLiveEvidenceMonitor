@@ -16,7 +16,9 @@ A privacy-first Android companion for collecting and reviewing device-performanc
 - [ ] Real-device validation across Android versions and vendors.
 - [ ] Validated game-specific visual model and labelled dataset.
 - [ ] Held-out model evaluation, confidence calibration and false-positive analysis.
-- [ ] Release signing, accessibility and final release audit.
+- [x] Release signing configuration and tag-triggered GitHub Release workflow scaffold (requires repository signing secrets).
+- [ ] Configure signing secrets, validate a signed release APK, accessibility and final release audit.
+- [ ] In-app update checker and user-approved installer handoff.
 
 CI passing means the code compiled and the configured automated tests passed for that commit. It does not prove device compatibility, MediaProjection behavior on every OEM, or AI accuracy.
 
@@ -40,7 +42,25 @@ The install baseline is Android 5.0 (API 21). Runtime features vary by OS versio
 
 ## Build and CI
 
-GitHub Actions runs unit tests and assembles a debug APK. The workflow artifact is a development build, not a signed production release. Download the artifact from the successful run's Actions page:
+GitHub Actions runs unit tests and assembles a debug APK. The workflow artifact is a development build, not a signed production release.
+
+## Signed release automation
+
+The `.github/workflows/android-release.yml` workflow is triggered by a version tag such as `v0.1.0`. It runs tests, builds a signed release APK, calculates a SHA-256 checksum and publishes both as a GitHub Release.
+
+Before using it, configure these repository Actions secrets under Settings → Secrets and variables → Actions:
+- `RELEASE_KEYSTORE_BASE64`: base64-encoded Android release keystore.
+- `RELEASE_KEYSTORE_PASSWORD`
+- `RELEASE_KEY_ALIAS`
+- `RELEASE_KEY_PASSWORD`
+
+Create and back up the signing key securely outside the repository. Never commit the keystore, passwords or signing material. Loss of the key can prevent updates to existing direct-download installations. The release workflow intentionally fails if any required secret is missing. A successful debug CI run does not mean a signed release is ready.
+
+To publish after secrets and release checks are ready, push a stable tag such as `v0.1.0`. The workflow validates the tag and derives Android version metadata from it. Reusing an existing GitHub Release tag is not an update path; publish a new higher version instead.
+
+The current workflow publishes APK files to GitHub Releases. An in-app update checker is not implemented yet; Android will still require user approval to install an APK downloaded outside an app store.
+
+Download debug artifacts from the successful run's Actions page:
 https://github.com/bd4search/FFLiveEvidenceMonitor/actions
 
 ## Repository map
