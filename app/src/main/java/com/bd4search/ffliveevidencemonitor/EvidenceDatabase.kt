@@ -1,12 +1,12 @@
 package com.bd4search.ffliveevidencemonitor
 
 import android.content.ContentValues
-import java.io.File
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 data class SessionSummary(
     val sessionId: String,
@@ -29,6 +29,8 @@ data class EvidenceSession(
 class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
     context, "ff_evidence.db", null, 2
 ) {
+    private val appContext: Context = context.applicationContext
+
     override fun onCreate(db: SQLiteDatabase) {
         createEvidenceTable(db)
         createSessionsTable(db)
