@@ -19,6 +19,10 @@ data class EvidenceRecord(
 )
 
 class EvidenceSessionStore(private val database: EvidenceDatabase? = null) {
+    init {
+        // A process restart cannot resume monotonic timing safely; close stale sessions as incomplete.
+        database?.recoverActiveSessions(System.currentTimeMillis())
+    }
     private var activeSessionId: String? = null
     private var sessionStartedAtMs: Long? = null
     private val mutableRecords = mutableListOf<EvidenceRecord>()
@@ -27,9 +31,10 @@ class EvidenceSessionStore(private val database: EvidenceDatabase? = null) {
     val activeSession: Boolean get() = activeSessionId != null
     val recordCount: Int get() = database?.count() ?: mutableRecords.size
 
-    fun startSession(wallTimeMs: Long, elapsedRealtimeMs: Long): String? {
+    fun startSession(wallTimeMs: Long, elapsedRealtimeMs: Long, profile: DeviceProfile? = null): String? {
         if (activeSession) return null
         val id = UUID.randomUUID().toString()
+        database?.createSession(id, wallTimeMs, elapsedRealtimeMs, profile)
         activeSessionId = id
         sessionStartedAtMs = elapsedRealtimeMs
         append(id, wallTimeMs, elapsedRealtimeMs, EvidenceSource.APP_DIAGNOSTIC,
@@ -66,6 +71,7 @@ class EvidenceSessionStore(private val database: EvidenceDatabase? = null) {
             "session.duration", duration.toString(), "ms", EvidenceStatus.OK, "SystemClock.elapsedRealtime")
         append(id, wallTimeMs, elapsedRealtimeMs, EvidenceSource.APP_DIAGNOSTIC,
             "session.stopped", "true", null, EvidenceStatus.OK, "EvidenceSessionStore")
+        database?.completeSession(id, wallTimeMs, elapsedRealtimeMs)
         activeSessionId = null
         sessionStartedAtMs = null
         return true
