@@ -110,4 +110,19 @@ class FreeFireSettingsProfileStoreTest {
             database.close()
         }
     }
+
+    @Test fun profileAndHistorySaveRollBackTogetherWhenHistoryInsertFails() {
+        val (database, store) = newStore()
+        try {
+            database.writableDatabase.execSQL(
+                """CREATE TRIGGER reject_profile_history BEFORE INSERT ON freefire_profile_history
+                    BEGIN SELECT RAISE(ABORT, 'simulated history failure'); END"""
+            )
+            assertThrows(Exception::class.java) { store.save(sample()) }
+            assertNull(store.get("profile-1"))
+            assertTrue(store.history("profile-1").isEmpty())
+        } finally {
+            database.close()
+        }
+    }
 }
