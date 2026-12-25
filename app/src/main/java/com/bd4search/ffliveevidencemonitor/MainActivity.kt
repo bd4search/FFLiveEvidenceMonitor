@@ -17,12 +17,15 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private val sessionClock = SessionClock()
     private val frameTimingTracker = FrameTimingTracker()
-    private val frameCallback = Choreographer.FrameCallback { frameTimeNanos ->
-        if (sessionClock.isRunning) {
-            frameTimingTracker.onFrame(frameTimeNanos)
-            Choreographer.getInstance().postFrameCallback(frameCallback)
+    private val frameCallback: Choreographer.FrameCallback =
+        object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                if (sessionClock.isRunning) {
+                    frameTimingTracker.onFrame(frameTimeNanos)
+                    Choreographer.getInstance().postFrameCallback(this)
+                }
+            }
         }
-    }
     private lateinit var evidenceStore: EvidenceSessionStore
     private lateinit var evidenceDatabase: EvidenceDatabase
     private val performanceReader by lazy { DevicePerformanceReader(this) }
