@@ -1,6 +1,6 @@
 package com.bd4search.ffliveevidencemonitor
 
-import android.content.ContentValues
+import android.content.ContentValues\nimport java.io.File
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -241,14 +241,18 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
     fun deleteSession(sessionId: String): Boolean {
         val db = writableDatabase
         db.beginTransaction()
-        return try {
+        val deleted = try {
             db.delete("evidence_records", "session_id = ?", arrayOf(sessionId))
-            val deleted = db.delete("evidence_sessions", "session_id = ?", arrayOf(sessionId))
+            val count = db.delete("evidence_sessions", "session_id = ?", arrayOf(sessionId))
             db.setTransactionSuccessful()
-            deleted == 1
+            count == 1
         } finally {
             db.endTransaction()
         }
+        if (deleted) {
+            File(appContext.filesDir, "screen_evidence/$sessionId").deleteRecursively()
+        }
+        return deleted
     }
 
     @Synchronized
