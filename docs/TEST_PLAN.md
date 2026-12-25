@@ -67,3 +67,23 @@ Clean clone builds; dependency/license audit; manifest permission audit; no keys
 - Android 14+: typed MediaProjection foreground service and per-session consent; app-window sharing depends on OS UI/device implementation.
 - Low-memory devices: core features remain available; reduce sampling and disable optional on-device visual inference when the memory budget is insufficient.
 - Tests must include API 21, 26, 29, 33, 34 and current API emulators where available, plus at least one low-memory physical Android device.
+
+## Frame review and export
+- Gallery lists only frame records belonging to the selected session.
+- Invalid, missing and out-of-app-private-directory paths are rejected.
+- Export ZIP contains the selected session JSON and only that session's referenced JPEG frames.
+- ZIP can be opened and parsed; image entries decode as JPEG.
+- Export cancellation leaves no claim of successful export.
+
+## Session comparison
+- Compare only numeric OK values for the same metric and same unit.
+- Use the latest valid sample per metric in each session.
+- Missing, nonnumeric, non-finite and unit-mismatched values are excluded.
+- A zero baseline has no percentage delta; do not divide by zero.
+- Comparison is descriptive and must not be interpreted as proof of causality or gameplay outcome.
+
+## AI reliability gate
+- Known evidence IDs and nonblank model version are mandatory.
+- Null, NaN, infinite and out-of-range confidence values are invalid.
+- Below-threshold and evidence-free outputs abstain.
+- No game-event model is production-enabled without a session/device-held-out labelled evaluation set.
