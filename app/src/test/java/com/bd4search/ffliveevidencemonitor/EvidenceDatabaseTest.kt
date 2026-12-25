@@ -129,6 +129,17 @@ class EvidenceDatabaseTest {
     }
 
     @Test
+    fun deletingSessionAlsoRemovesItsPrivateScreenEvidenceDirectory() {
+        database.createSession("sample-session", 1_000L, 500L, null)
+        val folder = java.io.File(context.filesDir, "screen_evidence/sample-session")
+        assertTrue(folder.mkdirs())
+        java.io.File(folder, "frame.jpg").writeBytes(byteArrayOf(1, 2, 3))
+
+        assertTrue(database.deleteSession("sample-session"))
+        assertTrue(!folder.exists())
+    }
+
+    @Test
     fun versionOneDatabaseMigrationPreservesRecordsAndReconstructsSession() {
         database.close()
         context.deleteDatabase("ff_evidence.db")
