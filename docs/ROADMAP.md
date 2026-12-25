@@ -1,5 +1,13 @@
 # Implementation Roadmap
 
+## Cross-device compatibility baseline
+
+- Install baseline is Android 5.0 (API 21), because MediaProjection is available from API 21. This intentionally targets the current Android 5+ Free Fire device range while preserving a clear limitation for older Android 4.4 devices.
+- Core session, local evidence, and basic diagnostics must work without screen capture or ML acceleration.
+- Optional capabilities are detected at runtime: MediaProjection (API 21+), thermal status (API 29+), app-window capture behavior (API 34+), and available memory/CPU class for analysis mode selection.
+- Low-memory devices use lightweight summaries and reduced sampling; visual inference is optional and must never block core recording. Unsupported features show an explicit reason instead of crashing.
+- Device capability thresholds are advisory heuristics, not guarantees of model compatibility or gameplay performance.
+
 ## Phase 0 — Foundation
 Architecture, privacy boundary, evidence schema, test plan. Exit: docs reviewed and platform assumptions checked.
 
