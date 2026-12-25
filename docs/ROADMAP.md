@@ -17,7 +17,9 @@ Native Android UI, device profile, local sessions, SQLite evidence history, expo
 - Validate required fields, duplicates, numeric ranges and device metadata.
 - [x] Add append-only profile revision history and optional links to saved diagnostic sessions.
 - [x] Add local profile create, edit, list, delete, revision-history and session-link UI.
-- [ ] Add cross-device profile portability with an explicit, validated import/export format.
+- [x] Add versioned JSON profile export and validated import with a new local ID to avoid accidental overwrite.
+- [x] Add descriptive comparison that flags edition, game-version, device, API and display-context differences.
+- [ ] Add an evidence-backed recommendation engine; do not infer causal performance from profile differences.
 
 ## Phase 3 — Gameplay evidence and feedback
 - Consent-based screen capture and manual frame gallery.
