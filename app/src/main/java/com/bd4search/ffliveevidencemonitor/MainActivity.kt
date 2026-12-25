@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.projection.MediaProjectionManager
+import android.content.Context
 import android.view.Choreographer
 import android.os.BatteryManager
 import android.os.Bundle
@@ -39,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var sessionButton: Button
     private lateinit var checkpointButton: Button
     private lateinit var captureButton: Button
+    private lateinit var screenCaptureStatus: TextView
     private var pendingSessionExportId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +91,15 @@ class MainActivity : Activity() {
             setOnClickListener { capturePerformanceSnapshot() }
         }
         root.addView(captureButton, matchWrap().apply { topMargin = 8 })
+        screenCaptureStatus = infoCard("Screen capture is off. Nothing is recorded until you start it and approve Android's capture prompt.")
+        root.addView(screenCaptureStatus, matchWrap().apply { topMargin = 8 })
+        val screenCaptureButton = Button(this).apply {
+            text = "Start consent-based screen evidence"
+            isEnabled = false
+            setOnClickListener { requestScreenCaptureConsent() }
+        }
+        root.addView(screenCaptureButton, matchWrap().apply { topMargin = 8 })
+        captureButton.tag = screenCaptureButton
 
         root.addView(sectionTitle("LOCAL EVIDENCE").apply { setPadding(2, 18, 2, 8) }, matchWrap())
         evidenceStatus = infoCard("0 records • Stored in memory for this app session")
@@ -174,6 +186,7 @@ class MainActivity : Activity() {
             sessionButton.text = "Stop session"
             checkpointButton.isEnabled = true
             captureButton.isEnabled = true
+            (captureButton.tag as? Button)?.isEnabled = true
             frameTimingTracker.reset()
             Choreographer.getInstance().postFrameCallback(frameCallback)
             updateEvidenceStatus()
@@ -192,7 +205,41 @@ class MainActivity : Activity() {
             sessionButton.text = "Start local session"
             checkpointButton.isEnabled = false
             captureButton.isEnabled = false
+            (captureButton.tag as? Button)?.isEnabled = false
             updateEvidenceStatus()
+        }
+    }
+
+    private fun requestScreenCaptureConsent() {
+        if (!sessionClock.isRunning || evidenceStore.activeSessionIdentifier == null) {
+            Toast.makeText(this, "Start a diagnostic session first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Screen evidence permission")
+            .setMessage("Android will ask what you want to share. Choose only the app window when available. While active, this app samples up to 120 frames (about one per second), stores JPEG files privately on this device, and shows an ongoing notification with a Stop control. No upload occurs.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN_CAPTURE)
+            }
+            .show()
+    }
+
+    private fun startScreenEvidenceService(resultCode: Int, resultData: Intent) {
+        val sessionId = evidenceStore.activeSessionIdentifier ?: return
+        val serviceIntent = Intent(this, ScreenEvidenceService::class.java).apply {
+            putExtra(ScreenEvidenceService.EXTRA_RESULT_CODE, resultCode)
+            putExtra(ScreenEvidenceService.EXTRA_RESULT_DATA, resultData)
+            putExtra(ScreenEvidenceService.EXTRA_SESSION_ID, sessionId)
+        }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            screenCaptureStatus.text = "Screen capture permission approved. The foreground notification provides a Stop control. Samples are stored locally."
+        } catch (error: Exception) {
+            screenCaptureStatus.text = "Unable to start screen capture: ${error.javaClass.simpleName}"
+            Toast.makeText(this, "Screen capture could not start", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -325,6 +372,14 @@ class MainActivity : Activity() {
     @Deprecated("Use Activity Result API in a future cleanup")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_SCREEN_CAPTURE) {
+            if (resultCode == RESULT_OK && data != null) {
+                startScreenEvidenceService(resultCode, data)
+            } else {
+                screenCaptureStatus.text = "Screen capture was not approved. No screen content was recorded."
+            }
+            return
+        }
         if ((requestCode == REQUEST_EXPORT_JSON || requestCode == REQUEST_EXPORT_SESSION_JSON) && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
@@ -362,6 +417,7 @@ class MainActivity : Activity() {
     )
 
     companion object {
+        private const val REQUEST_SCREEN_CAPTURE = 4101
         private const val REQUEST_EXPORT_JSON = 4102
         private const val REQUEST_EXPORT_SESSION_JSON = 4103
     }
