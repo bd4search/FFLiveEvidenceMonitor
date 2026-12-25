@@ -15,7 +15,9 @@ Native Android UI, device profile, local sessions, SQLite evidence history, expo
 - Capture Game Turbo / OEM gaming settings as user-entered or screenshot-reviewed observations; do not claim private settings are readable.
 - Preserve source and confidence/provenance for every field.
 - Validate required fields, duplicates, numeric ranges and device metadata.
-- Add profile history and session linkage before making recommendations.
+- [x] Add append-only profile revision history and optional links to saved diagnostic sessions.
+- [x] Add local profile create, edit, list, delete, revision-history and session-link UI.
+- [ ] Add cross-device profile portability with an explicit, validated import/export format.
 
 ## Phase 3 — Gameplay evidence and feedback
 - Consent-based screen capture and manual frame gallery.
