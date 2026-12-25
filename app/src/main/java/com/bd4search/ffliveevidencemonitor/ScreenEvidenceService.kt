@@ -163,9 +163,10 @@ class ScreenEvidenceService : Service() {
                 } finally {
                     if (outputBitmap !== cropped) outputBitmap.recycle()
                 }
-                if (file.length() > 0L && savedBytes + file.length() <= MAX_TOTAL_BYTES) {
+                val fileSize = file.length()
+                if (fileSize > 0L && savedBytes + fileSize <= MAX_TOTAL_BYTES) {
                     savedFrames++
-                    savedBytes += file.length()
+                    savedBytes += fileSize
                     EvidenceDatabase(this).use { db ->
                         db.insert(EvidenceRecord(
                             evidenceId = UUID.randomUUID().toString(),
@@ -182,7 +183,7 @@ class ScreenEvidenceService : Service() {
                     }
                 } else {
                     file.delete()
-                    if (savedBytes >= MAX_TOTAL_BYTES || file.length() > MAX_TOTAL_BYTES) savedFrames = MAX_FRAMES
+                    if (fileSize > 0L && savedBytes + fileSize > MAX_TOTAL_BYTES) savedFrames = MAX_FRAMES
                 }
             } finally {
                 if (cropped !== padded) cropped.recycle()
