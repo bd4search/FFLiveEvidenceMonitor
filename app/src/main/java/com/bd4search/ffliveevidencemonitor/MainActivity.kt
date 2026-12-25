@@ -130,6 +130,10 @@ class MainActivity : Activity() {
             text = "Import settings profile JSON"
             setOnClickListener { openSettingsProfileImport() }
         }, matchWrap().apply { topMargin = 8 })
+        root.addView(Button(this).apply {
+            text = "Compare saved profiles"
+            setOnClickListener { chooseProfilesForComparison() }
+        }, matchWrap().apply { topMargin = 8 })
 
         root.addView(sectionTitle("SESSION").apply { setPadding(2, 18, 2, 8) }, matchWrap())
         sessionStatus = infoCard("No active session")
@@ -672,6 +676,50 @@ class MainActivity : Activity() {
                         }.show()
                 }
             }.setNegativeButton("Close", null).show()
+    }
+
+    private fun chooseProfilesForComparison() {
+        val profiles = FreeFireSettingsProfileStore(evidenceDatabase).all()
+        if (profiles.size < 2) {
+            AlertDialog.Builder(this).setTitle("Compare profiles")
+                .setMessage("Save at least two settings profiles to compare them.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = profiles.map { "${it.edition.name.replace('_', ' ')} • ${it.deviceModel} • ${it.profileId.take(8)}" }.toTypedArray()
+        var firstIndex = -1
+        AlertDialog.Builder(this).setTitle("Choose first profile")
+            .setItems(labels) { _, index ->
+                firstIndex = index
+                AlertDialog.Builder(this).setTitle("Choose second profile")
+                    .setItems(labels.filterIndexed { i, _ -> i != firstIndex }.toTypedArray()) { _, secondChoice ->
+                        val secondIndex = if (secondChoice >= firstIndex) secondChoice + 1 else secondChoice
+                        showProfileComparison(profiles[firstIndex], profiles[secondIndex])
+                    }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showProfileComparison(first: FreeFireSettingsProfile, second: FreeFireSettingsProfile) {
+        val result = FreeFireSettingsProfileComparator.compare(first, second)
+        val body = buildString {
+            appendLine("FIRST: ${first.deviceManufacturer} ${first.deviceModel} • ${first.edition}")
+            appendLine("SECOND: ${second.deviceManufacturer} ${second.deviceModel} • ${second.edition}")
+            if (!result.compatibleContext) {
+                appendLine("\\nContext differs:")
+                result.contextNotes.forEach { appendLine("• $it") }
+                appendLine("Values are shown as entered; they are not normalized across devices or game editions.")
+            }
+            appendLine("\\nSETTING COMPARISON")
+            result.differences.forEach { row ->
+                appendLine("${row.key}: ${row.firstValue?.toString() ?: "—"} → ${row.secondValue?.toString() ?: "—"} [${row.status}]")
+                if (row.firstRange != null || row.secondRange != null) {
+                    appendLine("  Range: ${row.firstRange ?: "—"} → ${row.secondRange ?: "—"}")
+                }
+            }
+            appendLine("\\nThis is a descriptive comparison, not an aim or headshot prediction.")
+        }
+        AlertDialog.Builder(this).setTitle("Settings profile comparison")
+            .setMessage(body).setPositiveButton("Close", null).show()
     }
 
     private fun exportSettingsProfile(profile: FreeFireSettingsProfile) {
