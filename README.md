@@ -1,6 +1,6 @@
 # FFLiveEvidenceMonitor
 
-A privacy-first Android companion for collecting and reviewing game-session and device-performance evidence. First validation target: Redmi Note 12 5G / Android 14; architecture remains device-independent.
+A privacy-first Android companion for collecting and reviewing game-session and device-performance evidence. First validation target: Redmi Note 12 5G / Android 14; install baseline Android 5.0 (API 21) with runtime capability detection for older and lower-resource devices.
 
 ## Status
 - [x] Repository verified; default branch: `main`.
@@ -18,6 +18,7 @@ A privacy-first Android companion for collecting and reviewing game-session and 
 
 ## Planned features
 - Device/build/display profile and available performance observations.
+- Cross-device capability detection with graceful feature fallback; low-memory mode for basic diagnostics.
 - Session start/stop, elapsed time, notes and timeline.
 - CPU/memory/frame/thermal/battery observations where supported by public APIs.
 - User-consented MediaProjection evidence capture.
