@@ -24,7 +24,8 @@ data class DeviceCapabilityProfile(
     fun toDisplayText(): String = buildString {
         appendLine("RAM: ${totalRamBytes / MIB} MB total • ${availableRamBytes / MIB} MB available")
         appendLine("CPU cores: $processorCount • Low-RAM device: ${if (isLowRamDevice) "Yes" else "No"}")
-        appendLine("Analysis profile: ${analysisMode.name}")
+        appendLine("Resource tier: ${analysisMode.name} (heuristic; not model compatibility)")
+        appendLine("App-window sharing: ${if (supportsAppWindowCaptureChoice) "OS may offer it; device UI varies" else "Not indicated by API level"}")
         appendLine("Screen evidence: ${if (supportsScreenCapture) "Supported (system consent required)" else "Unsupported"}")
         append("Thermal API: ${if (supportsThermalStatus) "Available" else "Unavailable on this Android version"}")
     }
