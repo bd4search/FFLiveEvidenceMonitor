@@ -41,6 +41,7 @@ class ScreenEvidenceService : Service() {
     private var savedFrames = 0
     private var nextSampleAtMs = 0L
     private var lastFrameAtMs = 0L
+    private var stopping = false
 
     override fun onCreate() {
         super.onCreate()
@@ -114,7 +115,6 @@ class ScreenEvidenceService : Service() {
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
             image.use {
                 val now = SystemClock.elapsedRealtime()
-                lastFrameAtMs = now
                 if (now < nextSampleAtMs || savedFrames >= MAX_FRAMES) return@use
                 nextSampleAtMs = now + SAMPLE_INTERVAL_MS
                 saveSample(it)
@@ -176,13 +176,16 @@ class ScreenEvidenceService : Service() {
     }
 
     private fun stopCapture() {
+        if (stopping) return
+        stopping = true
+        val activeProjection = projection
+        projection = null
         try { virtualDisplay?.release() } catch (_: Exception) {}
         virtualDisplay = null
         try { imageReader?.setOnImageAvailableListener(null, null) } catch (_: Exception) {}
         try { imageReader?.close() } catch (_: Exception) {}
         imageReader = null
-        try { projection?.stop() } catch (_: Exception) {}
-        projection = null
+        try { activeProjection?.stop() } catch (_: Exception) {}
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -208,9 +211,10 @@ class ScreenEvidenceService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    @Suppress("DEPRECATION")
     private fun Intent.getParcelableExtraCompat(key: String): Intent? =
         if (Build.VERSION.SDK_INT >= 33) getParcelableExtra(key, Intent::class.java)
-        else @Suppress("DEPRECATION") (getParcelableExtra(key) as? Intent)
+        else getParcelableExtra(key) as? Intent
 
     companion object {
         const val ACTION_STOP = "com.bd4search.ffliveevidencemonitor.STOP_SCREEN_CAPTURE"
