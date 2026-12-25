@@ -5,7 +5,12 @@
 - Evidence field, enum, unit and range validation.
 - Missing-value handling (null plus status, never implicit zero).
 - Derived metric reproducibility.
-- Schema migration and export parse-back.\n- Session metadata creation, completion and interrupted-session recovery.\n- v1 database migration preserves evidence and reconstructs lifecycle state.
+- Schema migration and export parse-back.
+- Session metadata creation, completion and interrupted-session recovery.
+- Session history ordering, per-session timeline ordering and record counts.
+- Session-specific export contains only the selected session.
+- Session deletion removes only the selected session and its evidence in one transaction.
+- v1 database migration preserves evidence and reconstructs lifecycle state.
 
 ## Android integration
 - Fresh install, launch and database CRUD.
