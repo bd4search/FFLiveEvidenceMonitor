@@ -1,48 +1,18 @@
 package com.bd4search.ffliveevidencemonitor
 
 import android.content.ContentValues
-import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Local-only persistence for user-confirmed Free Fire settings profiles.
+ * Local-only repository for user-confirmed Free Fire settings profiles.
+ * Uses the app's single EvidenceDatabase so schema upgrades have one owner.
  * No network or game-process access is performed by this store.
  */
-class FreeFireSettingsProfileStore(context: Context) : SQLiteOpenHelper(
-    context.applicationContext, "ff_evidence.db", null, 3
+class FreeFireSettingsProfileStore(
+    private val database: EvidenceDatabase
 ) {
-    override fun onCreate(db: SQLiteDatabase) {
-        createTable(db)
-    }
-
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 3) createTable(db)
-    }
-
-    private fun createTable(db: SQLiteDatabase) {
-        db.execSQL(
-            """CREATE TABLE IF NOT EXISTS freefire_settings_profiles (
-                profile_id TEXT PRIMARY KEY NOT NULL,
-                edition TEXT NOT NULL,
-                game_version TEXT,
-                device_manufacturer TEXT NOT NULL,
-                device_model TEXT NOT NULL,
-                android_api_level INTEGER NOT NULL,
-                display_width_px INTEGER,
-                display_height_px INTEGER,
-                refresh_rate_hz REAL,
-                capture_source TEXT NOT NULL,
-                captured_at_utc_ms INTEGER NOT NULL,
-                settings_json TEXT NOT NULL,
-                notes TEXT
-            )""".trimIndent()
-        )
-        db.execSQL("CREATE INDEX IF NOT EXISTS idx_ff_profiles_captured ON freefire_settings_profiles(captured_at_utc_ms DESC)")
-    }
-
     @Synchronized
     fun save(profile: FreeFireSettingsProfile) {
         val issues = FreeFireSettingsProfileValidator.validate(profile)
@@ -67,7 +37,7 @@ class FreeFireSettingsProfileStore(context: Context) : SQLiteOpenHelper(
             }.toString())
             put("notes", profile.notes)
         }
-        val result = writableDatabase.insertWithOnConflict(
+        val result = database.writableDatabase.insertWithOnConflict(
             "freefire_settings_profiles", null, values, SQLiteDatabase.CONFLICT_REPLACE
         )
         check(result != -1L) { "Unable to save settings profile" }
@@ -75,7 +45,7 @@ class FreeFireSettingsProfileStore(context: Context) : SQLiteOpenHelper(
 
     @Synchronized
     fun get(profileId: String): FreeFireSettingsProfile? =
-        readableDatabase.query(
+        database.readableDatabase.query(
             "freefire_settings_profiles", null, "profile_id = ?", arrayOf(profileId),
             null, null, null, "1"
         ).use { cursor ->
@@ -115,7 +85,7 @@ class FreeFireSettingsProfileStore(context: Context) : SQLiteOpenHelper(
     @Synchronized
     fun all(): List<FreeFireSettingsProfile> {
         val ids = mutableListOf<String>()
-        readableDatabase.query(
+        database.readableDatabase.query(
             "freefire_settings_profiles", arrayOf("profile_id"), null, null,
             null, null, "captured_at_utc_ms DESC, profile_id ASC"
         ).use { cursor ->
@@ -126,5 +96,5 @@ class FreeFireSettingsProfileStore(context: Context) : SQLiteOpenHelper(
 
     @Synchronized
     fun delete(profileId: String): Boolean =
-        writableDatabase.delete("freefire_settings_profiles", "profile_id = ?", arrayOf(profileId)) == 1
+        database.writableDatabase.delete("freefire_settings_profiles", "profile_id = ?", arrayOf(profileId)) == 1
 }
