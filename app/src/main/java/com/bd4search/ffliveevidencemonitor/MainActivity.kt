@@ -115,6 +115,17 @@ class MainActivity : Activity() {
         root.addView(infoCard(collectCapabilityProfile().toDisplayText()), matchWrap())
         root.addView(sectionTitle("BATTERY").apply { setPadding(2, 18, 2, 8) }, matchWrap())
         root.addView(infoCard(readBatteryStatus()), matchWrap())
+        root.addView(sectionTitle("FREE FIRE SETTINGS PROFILES").apply { setPadding(2, 18, 2, 8) }, matchWrap())
+        root.addView(infoCard("Save settings exactly as shown in your own game UI. Numeric ranges are entered by you; this app does not assume a universal sensitivity scale."), matchWrap())
+        root.addView(Button(this).apply {
+            text = "Create settings profile"
+            setOnClickListener { showSettingsProfileEditor() }
+        }, matchWrap().apply { topMargin = 8 })
+        root.addView(Button(this).apply {
+            text = "View saved profiles"
+            setOnClickListener { showSettingsProfileList() }
+        }, matchWrap().apply { topMargin = 8 })
+
         root.addView(sectionTitle("SESSION").apply { setPadding(2, 18, 2, 8) }, matchWrap())
         sessionStatus = infoCard("No active session")
         root.addView(sessionStatus, matchWrap())
@@ -578,6 +589,161 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Export failed", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+
+    private fun showSettingsProfileList() {
+        val store = FreeFireSettingsProfileStore(evidenceDatabase)
+        val profiles = store.all()
+        if (profiles.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Settings profiles")
+                .setMessage("No profiles saved yet. Create one and enter values from your own in-game settings screen.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = profiles.map { profile ->
+            "${profile.edition.name.replace('_', ' ')} • ${profile.deviceManufacturer} ${profile.deviceModel} • ${profile.settings.size} settings"
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Saved settings profiles")
+            .setItems(labels) { _, index -> showSettingsProfileActions(profiles[index]) }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun showSettingsProfileActions(profile: FreeFireSettingsProfile) {
+        val details = buildString {
+            appendLine("Game: ${profile.edition.name.replace('_', ' ')}")
+            appendLine("Game version: ${profile.gameVersion ?: "Not supplied"}")
+            appendLine("Device: ${profile.deviceManufacturer} ${profile.deviceModel}")
+            appendLine("Android API: ${profile.androidApiLevel}")
+            appendLine("Capture source: ${profile.captureSource}")
+            appendLine()
+            profile.settings.forEach { appendLine("${it.key}: ${it.value} (range ${it.minimum}–${it.maximum})") }
+            profile.notes?.takeIf { it.isNotBlank() }?.let { appendLine("\nNotes: $it") }
+        }
+        AlertDialog.Builder(this).setTitle("Settings profile")
+            .setMessage(details)
+            .setNeutralButton("Edit") { _, _ -> showSettingsProfileEditor(profile) }
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Delete") { _, _ ->
+                AlertDialog.Builder(this).setTitle("Delete profile?")
+                    .setMessage("This removes this settings profile from local app storage.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete") { _, _ ->
+                        FreeFireSettingsProfileStore(evidenceDatabase).delete(profile.profileId)
+                        Toast.makeText(this, "Profile deleted", Toast.LENGTH_SHORT).show()
+                    }.show()
+            }.show()
+    }
+
+    private fun showSettingsProfileEditor(existing: FreeFireSettingsProfile? = null) {
+        val device = collectDeviceProfile()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 8)
+        }
+        fun field(hint: String, value: String = "", multiline: Boolean = false): android.widget.EditText {
+            val input = android.widget.EditText(this).apply {
+                this.hint = hint
+                setText(value)
+                textSize = 15f
+                if (multiline) {
+                    minLines = 3
+                    maxLines = 6
+                    gravity = android.view.Gravity.TOP
+                }
+            }
+            form.addView(input, matchWrap().apply { topMargin = 4; bottomMargin = 4 })
+            return input
+        }
+        fun label(text: String) {
+            form.addView(TextView(this).apply {
+                this.text = text
+                textSize = 13f
+                setTextColor(0xFF526176.toInt())
+                setPadding(0, 10, 0, 2)
+            }, matchWrap())
+        }
+        label("Game edition")
+        val editionSpinner = android.widget.Spinner(this)
+        val editionValues = listOf(FreeFireEdition.FREE_FIRE, FreeFireEdition.FREE_FIRE_MAX)
+        editionSpinner.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("Free Fire", "Free Fire MAX")
+        )
+        editionSpinner.setSelection(editionValues.indexOf(existing?.edition).takeIf { it >= 0 } ?: 0)
+        form.addView(editionSpinner, matchWrap())
+        val gameVersion = field("Game version (optional)", existing?.gameVersion.orEmpty())
+        val manufacturer = field("Device manufacturer", existing?.deviceManufacturer ?: device.manufacturer)
+        val model = field("Device model", existing?.deviceModel ?: device.model)
+        val api = field("Android API level", (existing?.androidApiLevel ?: device.apiLevel).toString())
+        val width = field("Display width in px (optional)", (existing?.displayWidthPx ?: device.displayWidthPx).toString())
+        val height = field("Display height in px (optional)", (existing?.displayHeightPx ?: device.displayHeightPx).toString())
+        val refresh = field("Current refresh rate in Hz (optional)", (existing?.refreshRateHz ?: device.refreshRateHz)?.toString().orEmpty())
+        label("Settings rows: one per line, format key,value,minimum,maximum")
+        val settingsText = existing?.settings?.joinToString("\n") {
+            "${it.key},${it.value},${it.minimum},${it.maximum}"
+        }.orEmpty()
+        val settings = field("Example: General,90,0,200", settingsText, multiline = true)
+        label("Capture source")
+        val sourceSpinner = android.widget.Spinner(this)
+        val sourceValues = listOf(SettingsCaptureSource.MANUAL_ENTRY, SettingsCaptureSource.USER_SCREENSHOT_REVIEW, SettingsCaptureSource.IMPORTED)
+        sourceSpinner.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("Manual entry", "Reviewed from my screenshot", "Imported")
+        )
+        sourceSpinner.setSelection(sourceValues.indexOf(existing?.captureSource).takeIf { it >= 0 } ?: 0)
+        form.addView(sourceSpinner, matchWrap())
+        val notes = field("Notes (optional)", existing?.notes.orEmpty(), multiline = true)
+        val scroll = ScrollView(this).apply {
+            addView(form)
+            isFillViewport = true
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (existing == null) "Create settings profile" else "Edit settings profile")
+            .setView(scroll)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                try {
+                    val parsedSettings = settings.text.toString().lineSequence()
+                        .map { it.trim() }.filter { it.isNotEmpty() }.mapIndexed { index, line ->
+                            val parts = line.split(',').map { it.trim() }
+                            require(parts.size == 4) { "Line ${index + 1}: use key,value,minimum,maximum" }
+                            NumericGameSetting(parts[0], parts[1].toInt(), parts[2].toInt(), parts[3].toInt())
+                        }.toList()
+                    fun optionalInt(value: String): Int? = value.trim().takeIf { it.isNotEmpty() }?.toInt()
+                    val profile = FreeFireSettingsProfile(
+                        profileId = existing?.profileId ?: java.util.UUID.randomUUID().toString(),
+                        edition = editionValues[editionSpinner.selectedItemPosition],
+                        gameVersion = gameVersion.text.toString().trim().takeIf { it.isNotEmpty() },
+                        deviceManufacturer = manufacturer.text.toString().trim(),
+                        deviceModel = model.text.toString().trim(),
+                        androidApiLevel = api.text.toString().trim().toInt(),
+                        displayWidthPx = optionalInt(width.text.toString()),
+                        displayHeightPx = optionalInt(height.text.toString()),
+                        refreshRateHz = refresh.text.toString().trim().takeIf { it.isNotEmpty() }?.toFloat(),
+                        captureSource = sourceValues[sourceSpinner.selectedItemPosition],
+                        capturedAtUtcMs = existing?.capturedAtUtcMs ?: System.currentTimeMillis(),
+                        settings = parsedSettings,
+                        notes = notes.text.toString().trim().takeIf { it.isNotEmpty() }
+                    )
+                    val issues = FreeFireSettingsProfileValidator.validate(profile)
+                    if (issues.isNotEmpty()) {
+                        throw IllegalArgumentException(issues.joinToString("\n") { it.message })
+                    }
+                    FreeFireSettingsProfileStore(evidenceDatabase).save(profile)
+                    Toast.makeText(this, if (existing == null) "Profile saved locally" else "Profile updated", Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                } catch (error: Exception) {
+                    AlertDialog.Builder(this).setTitle("Check profile details")
+                        .setMessage(error.message ?: "Some values are invalid.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
