@@ -13,7 +13,7 @@ object FreeFireSettingsProfileCodec {
     fun export(profile: FreeFireSettingsProfile): String {
         val issues = FreeFireSettingsProfileValidator.validate(profile)
         require(issues.isEmpty()) { issues.joinToString { "${it.field}: ${it.message}" } }
-        return encode(profile).toString(2)
+        return encode(profile).toString()
     }
 
     fun import(json: String, newProfileId: String? = null): FreeFireSettingsProfile {
