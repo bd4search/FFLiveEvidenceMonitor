@@ -19,37 +19,58 @@ class FreeFireSettingsProfileStoreTest {
         notes = "user-entered"
     )
 
-    @Test fun savesAndReadsCompleteProfile() {
+    private fun newStore(): Pair<EvidenceDatabase, FreeFireSettingsProfileStore> {
         val context = org.robolectric.RuntimeEnvironment.getApplication() as Context
         context.deleteDatabase("ff_evidence.db")
-        val store = FreeFireSettingsProfileStore(context)
-        store.save(sample())
-        val loaded = store.get("profile-1")
-        assertEquals(sample(), loaded)
-        store.close()
+        val database = EvidenceDatabase(context)
+        return database to FreeFireSettingsProfileStore(database)
+    }
+
+    @Test fun savesAndReadsCompleteProfileThroughCanonicalDatabase() {
+        val (database, store) = newStore()
+        try {
+            store.save(sample())
+            assertEquals(sample(), store.get("profile-1"))
+        } finally {
+            database.close()
+        }
     }
 
     @Test fun replacesExistingProfileById() {
-        val context = org.robolectric.RuntimeEnvironment.getApplication() as Context
-        context.deleteDatabase("ff_evidence.db")
-        val store = FreeFireSettingsProfileStore(context)
-        store.save(sample())
-        store.save(sample().copy(notes = "updated"))
-        assertEquals("updated", store.get("profile-1")?.notes)
-        assertEquals(1, store.all().size)
-        store.close()
+        val (database, store) = newStore()
+        try {
+            store.save(sample())
+            store.save(sample().copy(notes = "updated"))
+            assertEquals("updated", store.get("profile-1")?.notes)
+            assertEquals(1, store.all().size)
+        } finally {
+            database.close()
+        }
     }
 
     @Test fun rejectsInvalidProfileAndSupportsDelete() {
-        val context = org.robolectric.RuntimeEnvironment.getApplication() as Context
-        context.deleteDatabase("ff_evidence.db")
-        val store = FreeFireSettingsProfileStore(context)
-        assertThrows(IllegalArgumentException::class.java) {
-            store.save(sample().copy(settings = listOf(NumericGameSetting("general", 500, 0, 200))))
+        val (database, store) = newStore()
+        try {
+            assertThrows(IllegalArgumentException::class.java) {
+                store.save(sample().copy(settings = listOf(NumericGameSetting("general", 500, 0, 200))))
+            }
+            store.save(sample())
+            assertTrue(store.delete("profile-1"))
+            assertFalse(store.delete("profile-1"))
+        } finally {
+            database.close()
         }
-        store.save(sample())
-        assertTrue(store.delete("profile-1"))
-        assertFalse(store.delete("profile-1"))
-        store.close()
+    }
+
+    @Test fun profileTableIsOwnedByEvidenceDatabaseSchema() {
+        val (database, store) = newStore()
+        try {
+            store.save(sample())
+            assertEquals("profile-1", database.readableDatabase.rawQuery(
+                "SELECT profile_id FROM freefire_settings_profiles", null
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null })
+        } finally {
+            database.close()
+        }
     }
 }
