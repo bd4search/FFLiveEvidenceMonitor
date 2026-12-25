@@ -7,10 +7,25 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class EvidenceSession(
+    val sessionId: String,
+    val startedAtUtcMs: Long,
+    val startedElapsedRealtimeMs: Long,
+    val endedAtUtcMs: Long?,
+    val endedElapsedRealtimeMs: Long?,
+    val state: String,
+    val deviceProfileJson: String?
+)
+
 class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
-    context, "ff_evidence.db", null, 1
+    context, "ff_evidence.db", null, 2
 ) {
     override fun onCreate(db: SQLiteDatabase) {
+        createEvidenceTable(db)
+        createSessionsTable(db)
+    }
+
+    private fun createEvidenceTable(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE evidence_records (
                 evidence_id TEXT PRIMARY KEY NOT NULL,
@@ -28,8 +43,120 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
         db.execSQL("CREATE INDEX idx_evidence_session_time ON evidence_records(session_id, timestamp_utc_ms)")
     }
 
+    private fun createSessionsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE evidence_sessions (
+                session_id TEXT PRIMARY KEY NOT NULL,
+                started_at_utc_ms INTEGER NOT NULL,
+                started_elapsed_realtime_ms INTEGER NOT NULL,
+                ended_at_utc_ms INTEGER,
+                ended_elapsed_realtime_ms INTEGER,
+                state TEXT NOT NULL CHECK(state IN ('ACTIVE','COMPLETED','INCOMPLETE')),
+                device_profile_json TEXT
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_sessions_state ON evidence_sessions(state)")
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Schema migrations must be additive. No destructive fallback.
+        if (oldVersion < 2) {
+            createSessionsTable(db)
+            // Preserve existing evidence. Reconstruct only metadata supported by
+            // the existing records; old sessions without a stop marker are incomplete.
+            db.execSQL(
+                """INSERT INTO evidence_sessions (
+                    session_id, started_at_utc_ms, started_elapsed_realtime_ms,
+                    ended_at_utc_ms, ended_elapsed_realtime_ms, state, device_profile_json
+                )
+                SELECT e.session_id,
+                    MIN(e.timestamp_utc_ms),
+                    MIN(e.elapsed_realtime_ms),
+                    CASE WHEN SUM(CASE WHEN e.metric = 'session.stopped' THEN 1 ELSE 0 END) > 0
+                         THEN MAX(CASE WHEN e.metric = 'session.stopped' THEN e.timestamp_utc_ms END) ELSE NULL END,
+                    CASE WHEN SUM(CASE WHEN e.metric = 'session.stopped' THEN 1 ELSE 0 END) > 0
+                         THEN MAX(CASE WHEN e.metric = 'session.stopped' THEN e.elapsed_realtime_ms END) ELSE NULL END,
+                    CASE WHEN SUM(CASE WHEN e.metric = 'session.stopped' THEN 1 ELSE 0 END) > 0
+                         THEN 'COMPLETED' ELSE 'INCOMPLETE' END,
+                    NULL
+                FROM evidence_records e
+                GROUP BY e.session_id""".trimIndent()
+            )
+        }
+    }
+
+    @Synchronized
+    fun createSession(sessionId: String, wallTimeMs: Long, elapsedRealtimeMs: Long, profile: DeviceProfile?) {
+        val profileJson = profile?.let {
+            JSONObject().apply {
+                put("manufacturer", it.manufacturer)
+                put("model", it.model)
+                put("android_release", it.androidRelease)
+                put("api_level", it.apiLevel)
+                put("display_width_px", it.displayWidthPx)
+                put("display_height_px", it.displayHeightPx)
+                put("density_dpi", it.densityDpi)
+                put("refresh_rate_hz", it.refreshRateHz ?: JSONObject.NULL)
+            }.toString()
+        }
+        val values = ContentValues().apply {
+            put("session_id", sessionId)
+            put("started_at_utc_ms", wallTimeMs)
+            put("started_elapsed_realtime_ms", elapsedRealtimeMs)
+            put("state", "ACTIVE")
+            if (profileJson == null) putNull("device_profile_json") else put("device_profile_json", profileJson)
+        }
+        writableDatabase.insertOrThrow("evidence_sessions", null, values)
+    }
+
+    @Synchronized
+    fun completeSession(sessionId: String, wallTimeMs: Long, elapsedRealtimeMs: Long) {
+        val values = ContentValues().apply {
+            put("ended_at_utc_ms", wallTimeMs)
+            put("ended_elapsed_realtime_ms", elapsedRealtimeMs)
+            put("state", "COMPLETED")
+        }
+        val changed = writableDatabase.update(
+            "evidence_sessions", values, "session_id = ? AND state = 'ACTIVE'", arrayOf(sessionId)
+        )
+        check(changed == 1) { "Active session metadata not found: $sessionId" }
+    }
+
+    @Synchronized
+    fun recoverActiveSessions(wallTimeMs: Long): Int {
+        val values = ContentValues().apply {
+            put("ended_at_utc_ms", wallTimeMs)
+            putNull("ended_elapsed_realtime_ms")
+            put("state", "INCOMPLETE")
+        }
+        return writableDatabase.update(
+            "evidence_sessions", values, "state = 'ACTIVE'", null
+        )
+    }
+
+    @Synchronized
+    fun sessions(): List<EvidenceSession> {
+        val result = mutableListOf<EvidenceSession>()
+        readableDatabase.query(
+            "evidence_sessions", null, null, null, null, null, "started_at_utc_ms ASC, session_id ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                fun nullableLong(column: String): Long? {
+                    val index = cursor.getColumnIndexOrThrow(column)
+                    return if (cursor.isNull(index)) null else cursor.getLong(index)
+                }
+                val profileIndex = cursor.getColumnIndexOrThrow("device_profile_json")
+                result += EvidenceSession(
+                    sessionId = cursor.getString(cursor.getColumnIndexOrThrow("session_id")),
+                    startedAtUtcMs = cursor.getLong(cursor.getColumnIndexOrThrow("started_at_utc_ms")),
+                    startedElapsedRealtimeMs = cursor.getLong(cursor.getColumnIndexOrThrow("started_elapsed_realtime_ms")),
+                    endedAtUtcMs = nullableLong("ended_at_utc_ms"),
+                    endedElapsedRealtimeMs = nullableLong("ended_elapsed_realtime_ms"),
+                    state = cursor.getString(cursor.getColumnIndexOrThrow("state")),
+                    deviceProfileJson = if (cursor.isNull(profileIndex)) null else cursor.getString(profileIndex)
+                )
+            }
+        }
+        return result
     }
 
     @Synchronized
@@ -41,8 +168,8 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
             put("elapsed_realtime_ms", record.elapsedRealtimeMs)
             put("source", record.source.name)
             put("metric", record.metric)
-            put("value", record.value)
-            put("unit", record.unit)
+            if (record.value == null) putNull("value") else put("value", record.value)
+            if (record.unit == null) putNull("unit") else put("unit", record.unit)
             put("status", record.status.name)
             put("method", record.method)
         }
@@ -59,8 +186,21 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
     @Synchronized
     fun exportJson(): String {
         val root = JSONObject()
-        root.put("schema_version", 1)
+        root.put("schema_version", 2)
         root.put("exported_at_utc_ms", System.currentTimeMillis())
+        val sessionArray = JSONArray()
+        sessions().forEach { session ->
+            sessionArray.put(JSONObject().apply {
+                put("session_id", session.sessionId)
+                put("started_at_utc_ms", session.startedAtUtcMs)
+                put("started_elapsed_realtime_ms", session.startedElapsedRealtimeMs)
+                put("ended_at_utc_ms", session.endedAtUtcMs ?: JSONObject.NULL)
+                put("ended_elapsed_realtime_ms", session.endedElapsedRealtimeMs ?: JSONObject.NULL)
+                put("state", session.state)
+                put("device_profile", session.deviceProfileJson?.let { JSONObject(it) } ?: JSONObject.NULL)
+            })
+        }
+        root.put("sessions", sessionArray)
         val records = JSONArray()
         readableDatabase.query(
             "evidence_records", null, null, null, null, null,
@@ -74,8 +214,10 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
                     put("elapsed_realtime_ms", cursor.getLong(cursor.getColumnIndexOrThrow("elapsed_realtime_ms")))
                     put("source", cursor.getString(cursor.getColumnIndexOrThrow("source")))
                     put("metric", cursor.getString(cursor.getColumnIndexOrThrow("metric")))
-                    put("value", cursor.getString(cursor.getColumnIndexOrThrow("value")))
-                    put("unit", cursor.getString(cursor.getColumnIndexOrThrow("unit")))
+                    val valueIndex = cursor.getColumnIndexOrThrow("value")
+                    val unitIndex = cursor.getColumnIndexOrThrow("unit")
+                    put("value", if (cursor.isNull(valueIndex)) JSONObject.NULL else cursor.getString(valueIndex))
+                    put("unit", if (cursor.isNull(unitIndex)) JSONObject.NULL else cursor.getString(unitIndex))
                     put("status", cursor.getString(cursor.getColumnIndexOrThrow("status")))
                     put("method", cursor.getString(cursor.getColumnIndexOrThrow("method")))
                 })
