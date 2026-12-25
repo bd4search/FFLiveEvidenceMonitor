@@ -1,4 +1,4 @@
-# Evidence Schema v1
+# Evidence Schema v2 (session metadata; evidence record fields retained)
 
 ## Source types
 - `SYSTEM_API`: Android API reading.
@@ -55,5 +55,4 @@
 - Detect duplicates, clock discontinuities and missing intervals.
 - Test every schema migration against saved fixtures.
 
-## Session metadata
-Store session ID, start/end, lifecycle state, app build, Android API, optional device model, display properties where available, sampling profile, capture-consent state, retention choice and completion reason. Do not store IMEI, serial, advertising ID or precise location.
+## Session metadata (schema v2)\nThe `sessions` export array stores `session_id`, `started_at_utc_ms`, `started_elapsed_realtime_ms`, nullable `ended_at_utc_ms` and `ended_elapsed_realtime_ms`, lifecycle `state` (`ACTIVE`, `COMPLETED`, `INCOMPLETE`) and a nullable `device_profile` object. The device profile contains manufacturer, model, Android release/API level, display dimensions, density and refresh capability. It deliberately excludes IMEI, serial, advertising ID and precise location.\n\nThe `records` array retains evidence rows. `schema_version` is `2`. A process restart changes persisted `ACTIVE` sessions to `INCOMPLETE`; elapsed end time remains null because the old process monotonic clock cannot be resumed safely. Existing v1 evidence rows are preserved during migration; their session metadata is reconstructed from their first record and stop marker where possible.
