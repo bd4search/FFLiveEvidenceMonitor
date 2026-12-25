@@ -1,6 +1,7 @@
 package com.bd4search.ffliveevidencemonitor
 
-import android.content.ContentValues\nimport java.io.File
+import android.content.ContentValues
+import java.io.File
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
