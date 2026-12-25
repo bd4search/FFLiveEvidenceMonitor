@@ -18,14 +18,14 @@ data class EvidenceRecord(
     val method: String
 )
 
-class EvidenceSessionStore {
+class EvidenceSessionStore(private val database: EvidenceDatabase? = null) {
     private var activeSessionId: String? = null
     private var sessionStartedAtMs: Long? = null
     private val mutableRecords = mutableListOf<EvidenceRecord>()
 
     val records: List<EvidenceRecord> get() = mutableRecords.toList()
     val activeSession: Boolean get() = activeSessionId != null
-    val recordCount: Int get() = mutableRecords.size
+    val recordCount: Int get() = database?.count() ?: mutableRecords.size
 
     fun startSession(wallTimeMs: Long, elapsedRealtimeMs: Long): String? {
         if (activeSession) return null
@@ -76,7 +76,7 @@ class EvidenceSessionStore {
         source: EvidenceSource, metric: String, value: String?, unit: String?,
         status: EvidenceStatus, method: String
     ) {
-        mutableRecords += EvidenceRecord(
+        val record = EvidenceRecord(
             evidenceId = UUID.randomUUID().toString(),
             sessionId = sessionId,
             timestampUtcMs = wallTimeMs,
@@ -88,5 +88,7 @@ class EvidenceSessionStore {
             status = status,
             method = method
         )
+        mutableRecords += record
+        database?.insert(record)
     }
 }
