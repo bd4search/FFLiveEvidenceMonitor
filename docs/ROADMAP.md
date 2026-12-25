@@ -13,7 +13,7 @@ Device/build/API profile; display properties where accessible; battery, thermal,
 Session lifecycle, recovery after process death, SQLite persistence, session history, evidence timeline, full/session-specific JSON export and per-session deletion. Exit: interrupted sessions are marked incomplete; exports validate against schema.
 
 ## Phase 4 — Consent-based screen evidence
-MediaProjection consent, Android 14+ foreground service requirements, persistent notification, visible capture status, throttled frames, bounded buffers, stop callbacks and retention controls. Exit: consent required per session; stop/revoke releases resources; no automatic upload.
+MediaProjection consent, Android 14+ foreground service requirements, persistent notification, visible capture status, throttled frames, bounded buffers, stop callbacks and retention controls. Current implementation adds a user-triggered consent flow, a non-exported mediaProjection foreground service, one-use projection token handling, local JPEG sampling (one frame/second, maximum 120 frames per session), private app storage and cleanup when a session is deleted. No INTERNET permission or automatic upload is present. Exit: device-level validation of app-window/full-display selection, rotation/resizing, notification Stop, OS revocation, resource release, storage bounds and frame readability; frame files must be included in a deliberate user export workflow before this phase is considered complete.
 
 ## Phase 5 — Evidence review
 Frame timeline, manual annotations, generic visual assistance and confidence display. Custom ML only after labelled data governance and held-out evaluation. Exit: precision/recall and confidence calibration reported; uncertain results remain uncertain.
