@@ -7,7 +7,15 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class SessionSummary(\n    val sessionId: String,\n    val startedAtUtcMs: Long,\n    val endedAtUtcMs: Long?,\n    val state: String,\n    val recordCount: Int\n)\n\ndata class EvidenceSession(
+data class SessionSummary(
+    val sessionId: String,
+    val startedAtUtcMs: Long,
+    val endedAtUtcMs: Long?,
+    val state: String,
+    val recordCount: Int
+)
+
+data class EvidenceSession(
     val sessionId: String,
     val startedAtUtcMs: Long,
     val startedElapsedRealtimeMs: Long,
