@@ -17,6 +17,12 @@ import java.util.Locale
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ImageView
+import android.graphics.BitmapFactory
+import java.io.File
+import java.io.FileInputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import android.widget.ScrollView
 import android.widget.TextView
 
@@ -43,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var captureButton: Button
     private lateinit var screenCaptureStatus: TextView
     private var pendingSessionExportId: String? = null
+    private var pendingBundleExportId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -333,11 +340,13 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Session details")
             .setMessage("State: ${session.state}\nStarted: $started\nEnded: $ended\nEvidence records: ${summary.recordCount}")
-            .setItems(arrayOf("View evidence timeline", "Export this session JSON", "Delete this session")) { _, choice ->
+            .setItems(arrayOf("View evidence timeline", "View captured frames", "Export session bundle (ZIP)", "Export this session JSON", "Delete this session")) { _, choice ->
                 when (choice) {
                     0 -> showSessionTimeline(sessionId)
-                    1 -> exportSession(sessionId)
-                    2 -> confirmDeleteSession(sessionId)
+                    1 -> showFrameGallery(sessionId)
+                    2 -> exportSessionBundle(sessionId)
+                    3 -> exportSession(sessionId)
+                    4 -> confirmDeleteSession(sessionId)
                 }
             }
             .setNegativeButton("Back") { _, _ -> showSessionHistory() }
@@ -372,6 +381,54 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun showFrameGallery(sessionId: String) {
+        val root = filesDir.canonicalFile
+        val frames = evidenceDatabase.recordsForSession(sessionId)
+            .filter { it.metric == "screen.sample.frame" && it.value != null }
+            .mapNotNull { record ->
+                runCatching { File(filesDir, record.value!!).canonicalFile }
+                    .getOrNull()?.takeIf { it.path.startsWith(root.path + File.separator) && it.isFile }
+            }
+        if (frames.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Captured frames").setMessage("No saved frames are available for this session.").setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = frames.mapIndexed { index, file -> "Frame " + (index + 1) + " • " + (file.length() / 1024) + " KB" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Captured frames (" + frames.size + ")").setItems(labels) { _, index ->
+            val bitmap = BitmapFactory.decodeFile(frames[index].absolutePath)
+            if (bitmap == null) Toast.makeText(this, "Frame could not be decoded", Toast.LENGTH_SHORT).show()
+            else {
+                val image = ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true; setPadding(12, 12, 12, 12) }
+                AlertDialog.Builder(this).setTitle(labels[index]).setView(ScrollView(this).apply { addView(image) })
+                    .setPositiveButton("Close") { _, _ -> bitmap.recycle() }.setOnCancelListener { bitmap.recycle() }.show()
+            }
+        }.setNegativeButton("Close", null).show()
+    }
+
+    private fun exportSessionBundle(sessionId: String) {
+        pendingBundleExportId = sessionId
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "ff-session-" + sessionId.take(8) + "-evidence.zip")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_SESSION_BUNDLE)
+    }
+
+    private fun writeSessionBundle(sessionId: String, destination: android.net.Uri) {
+        val records = evidenceDatabase.recordsForSession(sessionId)
+        val root = filesDir.canonicalFile
+        val stream = contentResolver.openOutputStream(destination) ?: throw IllegalStateException("Unable to open destination")
+        stream.use { raw -> ZipOutputStream(raw).use { zip ->
+            zip.putNextEntry(ZipEntry("session-evidence.json"))
+            zip.write(evidenceDatabase.exportSessionJson(sessionId).toByteArray(Charsets.UTF_8)); zip.closeEntry()
+            records.filter { it.metric == "screen.sample.frame" && it.value != null }.forEachIndexed { index, record ->
+                val candidate = File(filesDir, record.value!!).canonicalFile
+                require(candidate.path.startsWith(root.path + File.separator) && candidate.isFile) { "Evidence frame path is invalid" }
+                zip.putNextEntry(ZipEntry("frames/frame-" + (index + 1) + ".jpg"))
+                FileInputStream(candidate).use { input -> input.copyTo(zip) }; zip.closeEntry()
+            }
+        } }
+    }
     private fun exportSession(sessionId: String) {
         pendingSessionExportId = sessionId
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -405,6 +462,14 @@ class MainActivity : Activity() {
             } else {
                 screenCaptureStatus.text = "Screen capture was not approved. No screen content was recorded."
             }
+            return
+        }
+        if (requestCode == REQUEST_EXPORT_SESSION_BUNDLE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val sessionId = pendingBundleExportId ?: return
+            try { writeSessionBundle(sessionId, uri); Toast.makeText(this, "Session bundle exported", Toast.LENGTH_LONG).show() }
+            catch (error: Exception) { Toast.makeText(this, "Bundle export failed: " + error.javaClass.simpleName, Toast.LENGTH_LONG).show() }
+            finally { pendingBundleExportId = null }
             return
         }
         if ((requestCode == REQUEST_EXPORT_JSON || requestCode == REQUEST_EXPORT_SESSION_JSON) && resultCode == RESULT_OK) {
@@ -447,6 +512,7 @@ class MainActivity : Activity() {
         private const val REQUEST_SCREEN_CAPTURE = 4101
         private const val REQUEST_EXPORT_JSON = 4102
         private const val REQUEST_EXPORT_SESSION_JSON = 4103
+        private const val REQUEST_EXPORT_SESSION_BUNDLE = 4104
     }
 
     private fun String?.orUnknown(): String =
