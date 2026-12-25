@@ -140,6 +140,7 @@ class MainActivity : Activity() {
             setOnClickListener { showSessionHistory() }
         }
         root.addView(historyButton, matchWrap().apply { topMargin = 8 })
+        root.addView(Button(this).apply { text = "Compare two sessions"; setOnClickListener { showSessionComparison() } }, matchWrap().apply { topMargin = 8 })
 
         root.addView(TextView(this).apply {
             text = "Phase 2 diagnostics read public Android APIs. App CPU time is cumulative for this app process, not a CPU percentage. Thermal and battery temperature readings may be unavailable on some devices. No game process, hidden touch data or server-side game state is measured. Evidence records are stored locally in SQLite. JSON export is user-initiated through Android document picker."
@@ -307,6 +308,34 @@ class MainActivity : Activity() {
 
     private fun updateEvidenceStatus() {
         evidenceStatus.text = "${evidenceStore.recordCount} records • Persistent local SQLite"
+    }
+
+    private fun showSessionComparison() {
+        val sessions = evidenceDatabase.sessionSummaries()
+        if (sessions.size < 2) {
+            AlertDialog.Builder(this).setTitle("Session comparison").setMessage("At least two saved sessions are required.").setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = sessions.map { it.sessionId.take(8) + " • " + it.state + " • " + it.recordCount + " records" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Choose earlier session").setItems(labels) { _, first ->
+            val remaining = sessions.indices.filter { it != first }
+            AlertDialog.Builder(this).setTitle("Choose later session").setItems(remaining.map { labels[it] }.toTypedArray()) { _, selected ->
+                val second = remaining[selected]
+                val deltas = SessionComparison.compare(
+                    evidenceDatabase.recordsForSession(sessions[first].sessionId),
+                    evidenceDatabase.recordsForSession(sessions[second].sessionId)
+                )
+                val report = if (deltas.isEmpty()) "No directly comparable numeric metrics with matching units were found." else
+                    deltas.joinToString("\n\n") { item ->
+                        val percent = item.percentDelta?.let { String.format(Locale.US, "%.1f%%", it) } ?: "N/A (zero baseline)"
+                        item.metric + ": " + item.earlierValue + " → " + item.laterValue +
+                            (item.unit?.let { " " + it } ?: "") + "\nDelta: " + item.absoluteDelta + "\nChange: " + percent
+                    }
+                AlertDialog.Builder(this).setTitle("Session comparison")
+                    .setMessage(report + "\n\nDescriptive comparison only; it does not prove that a setting caused the change or predict game outcomes.")
+                    .setPositiveButton("Close", null).show()
+            }.setNegativeButton("Cancel", null).show()
+        }.setNegativeButton("Cancel", null).show()
     }
 
     private fun showSessionHistory() {
