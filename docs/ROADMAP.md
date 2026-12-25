@@ -10,7 +10,7 @@ Kotlin app, Gradle wrapper, pinned plugin/toolchain versions, Compose screens, R
 Device/build/API profile; display properties where accessible; battery, thermal, memory and rendering observations where supported; configurable sampling and monitor-overhead measurement. Exit: every metric has source, unit, availability status and device validation.
 
 ## Phase 3 — Session recording
-Session lifecycle, recovery after process death, notes, timeline, Room persistence, JSON/CSV export and deletion. Exit: interrupted sessions are marked incomplete; exports validate against schema.
+Session lifecycle, recovery after process death, SQLite persistence, session history, evidence timeline, full/session-specific JSON export and per-session deletion. Exit: interrupted sessions are marked incomplete; exports validate against schema.
 
 ## Phase 4 — Consent-based screen evidence
 MediaProjection consent, Android 14+ foreground service requirements, persistent notification, visible capture status, throttled frames, bounded buffers, stop callbacks and retention controls. Exit: consent required per session; stop/revoke releases resources; no automatic upload.
