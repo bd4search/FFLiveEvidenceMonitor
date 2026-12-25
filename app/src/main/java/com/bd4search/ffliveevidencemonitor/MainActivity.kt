@@ -340,7 +340,8 @@ class MainActivity : Activity() {
             }
         }
     }
-\n    private fun capturePerformanceSnapshot() {
+
+    private fun capturePerformanceSnapshot() {
         if (!sessionClock.isRunning) return
         val sample = performanceReader.capture()
         fun add(metric: String, value: String?, unit: String?, method: String) {
