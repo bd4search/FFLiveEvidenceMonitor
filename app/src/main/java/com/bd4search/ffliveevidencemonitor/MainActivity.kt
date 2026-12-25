@@ -618,21 +618,76 @@ class MainActivity : Activity() {
             appendLine("Capture source: ${profile.captureSource}")
             appendLine()
             profile.settings.forEach { appendLine("${it.key}: ${it.value} (range ${it.minimum}–${it.maximum})") }
-            profile.notes?.takeIf { it.isNotBlank() }?.let { appendLine("\nNotes: $it") }
+            profile.notes?.takeIf { it.isNotBlank() }?.let { appendLine("\\nNotes: $it") }
         }
         AlertDialog.Builder(this).setTitle("Settings profile")
             .setMessage(details)
-            .setNeutralButton("Edit") { _, _ -> showSettingsProfileEditor(profile) }
-            .setNegativeButton("Close", null)
-            .setPositiveButton("Delete") { _, _ ->
-                AlertDialog.Builder(this).setTitle("Delete profile?")
-                    .setMessage("This removes this settings profile from local app storage.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Delete") { _, _ ->
-                        FreeFireSettingsProfileStore(evidenceDatabase).delete(profile.profileId)
-                        Toast.makeText(this, "Profile deleted", Toast.LENGTH_SHORT).show()
-                    }.show()
-            }.show()
+            .setItems(arrayOf("Edit profile", "View revision history", "Link to a session", "Delete profile")) { _, choice ->
+                when (choice) {
+                    0 -> showSettingsProfileEditor(profile)
+                    1 -> showSettingsProfileHistory(profile)
+                    2 -> linkSettingsProfileToSession(profile)
+                    3 -> AlertDialog.Builder(this).setTitle("Delete profile?")
+                        .setMessage("This removes the profile, its revision history and session links from local app storage.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete") { _, _ ->
+                            FreeFireSettingsProfileStore(evidenceDatabase).delete(profile.profileId)
+                            Toast.makeText(this, "Profile deleted", Toast.LENGTH_SHORT).show()
+                        }.show()
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun showSettingsProfileHistory(profile: FreeFireSettingsProfile) {
+        val snapshots = FreeFireSettingsProfileStore(evidenceDatabase).history(profile.profileId)
+        if (snapshots.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Profile history")
+                .setMessage("No saved revisions are available.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = snapshots.mapIndexed { index, json ->
+            val item = org.json.JSONObject(json)
+            val count = item.optJSONArray("settings")?.length() ?: 0
+            "Revision ${snapshots.size - index} • $count settings • ${item.optString("game_version", "version unknown")}"
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Profile revision history")
+            .setItems(labels) { _, index ->
+                val item = org.json.JSONObject(snapshots[index])
+                val settings = item.optJSONArray("settings")
+                val body = buildString {
+                    appendLine("Saved revision: ${labels[index]}")
+                    appendLine("Edition: ${item.optString("edition")}")
+                    appendLine("Device: ${item.optString("device_manufacturer")} ${item.optString("device_model")}")
+                    if (settings != null) for (i in 0 until settings.length()) {
+                        val setting = settings.getJSONObject(i)
+                        appendLine("${setting.optString("key")}: ${setting.optInt("value")} (${setting.optInt("minimum")}–${setting.optInt("maximum")})")
+                    }
+                }
+                AlertDialog.Builder(this).setTitle("Revision details").setMessage(body)
+                    .setPositiveButton("Close", null).show()
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun linkSettingsProfileToSession(profile: FreeFireSettingsProfile) {
+        val sessions = evidenceDatabase.sessions()
+        if (sessions.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Link to session")
+                .setMessage("No saved diagnostic sessions are available yet.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val labels = sessions.map { "${formatter.format(Date(it.startedAtUtcMs))} • ${it.state} • ${it.sessionId.take(8)}" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Choose a session")
+            .setItems(labels) { _, index ->
+                try {
+                    FreeFireSettingsProfileStore(evidenceDatabase).linkToSession(profile.profileId, sessions[index].sessionId)
+                    Toast.makeText(this, "Profile linked to session", Toast.LENGTH_SHORT).show()
+                } catch (error: Exception) {
+                    Toast.makeText(this, error.message ?: "Unable to link profile", Toast.LENGTH_LONG).show()
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun showSettingsProfileEditor(existing: FreeFireSettingsProfile? = null) {
