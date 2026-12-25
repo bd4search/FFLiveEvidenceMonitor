@@ -87,3 +87,12 @@ Clean clone builds; dependency/license audit; manifest permission audit; no keys
 - Null, NaN, infinite and out-of-range confidence values are invalid.
 - Below-threshold and evidence-free outputs abstain.
 - No game-event model is production-enabled without a session/device-held-out labelled evaluation set.
+
+
+## Release update checker
+- Check is initiated only by an explicit user action.
+- Latest-release API failures, malformed tags and invalid release URLs show an error without crashing.
+- Semantic versions compare numeric major/minor/patch components, not lexicographic strings.
+- A newer stable release opens only the official repository release page.
+- No captured frame, session record or device identifier is sent to GitHub.
+- APK installation remains user-approved by Android; verify same application ID, signing key and increasing versionCode on upgrade.
