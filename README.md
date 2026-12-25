@@ -13,15 +13,25 @@ A privacy-first Android companion for collecting and reviewing device-performanc
 - [x] Evidence-linked AI assessment reliability gate with abstention rules.
 - [x] Captured-frame gallery and per-session ZIP export (JSON plus saved JPEG frames).
 - [x] Descriptive numeric session comparison for metrics shared with matching units.
+- [x] Free Fire / Free Fire MAX settings-profile domain model with game-edition, device, timestamp, capture-source and UI-reported range validation.
 - [ ] Real-device validation across Android versions and vendors.
+- [ ] Free Fire settings-profile UI, persistence, history and session linkage.
+- [ ] Game Turbo / OEM gaming-settings observation workflow.
+- [ ] Guided touch diagnostic surface (app-local only).
 - [ ] Validated game-specific visual model and labelled dataset.
 - [ ] Held-out model evaluation, confidence calibration and false-positive analysis.
+- [ ] AI Coach chat, evidence-grounded recommendations and user-feedback learning.
+- [ ] Global opt-in backend sync, privacy controls, localization and abuse protections.
 - [x] Release signing configuration and tag-triggered GitHub Release workflow scaffold (requires repository signing secrets).
 - [ ] Configure signing secrets, validate a signed release APK, accessibility and final release audit.
 - [x] User-initiated GitHub latest-release check and release-page handoff.
 - [ ] Direct APK download/install handoff and end-to-end old-to-new upgrade validation.
 
 CI passing means the code compiled and the configured automated tests passed for that commit. It does not prove device compatibility, MediaProjection behavior on every OEM, or AI accuracy.
+
+## Free Fire product scope
+
+The initial product scope is Free Fire and Free Fire MAX. Settings profiles must retain the game edition/version, device context, capture source and the numeric range shown in the user's own game UI. The current settings-profile code validates data only; the profile UI, persistence, recommendation engine and AI Coach are not implemented yet.
 
 ## AI reliability
 
