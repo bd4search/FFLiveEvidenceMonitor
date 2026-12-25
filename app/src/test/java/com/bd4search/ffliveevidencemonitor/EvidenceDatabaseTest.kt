@@ -84,6 +84,51 @@ class EvidenceDatabaseTest {
     }
 
     @Test
+    fun sessionHistoryReturnsCountsAndTimelineInTimestampOrder() {
+        database.createSession("session-history", 1_000L, 500L, null)
+        database.insert(EvidenceRecord(
+            "record-later", "session-history", 1_300L, 800L,
+            EvidenceSource.USER_INPUT, "session.checkpoint", "user_marked", null,
+            EvidenceStatus.OK, "Manual checkpoint"
+        ))
+        database.insert(EvidenceRecord(
+            "record-earlier", "session-history", 1_100L, 600L,
+            EvidenceSource.APP_DIAGNOSTIC, "session.started", "true", null,
+            EvidenceStatus.OK, "EvidenceSessionStore"
+        ))
+
+        val summary = database.sessionSummaries().single()
+        assertEquals(2, summary.recordCount)
+        val timeline = database.recordsForSession("session-history")
+        assertEquals(listOf("record-earlier", "record-later"), timeline.map { it.evidenceId })
+
+        val sessionExport = JSONObject(database.exportSessionJson("session-history"))
+        assertEquals(1, sessionExport.getJSONArray("sessions").length())
+        assertEquals(2, sessionExport.getJSONArray("records").length())
+    }
+
+    @Test
+    fun deletingSessionRemovesItsRecordsAndMetadataOnly() {
+        database.createSession("delete-me", 1_000L, 500L, null)
+        database.createSession("keep-me", 2_000L, 1_500L, null)
+        database.insert(EvidenceRecord(
+            "delete-record", "delete-me", 1_100L, 600L,
+            EvidenceSource.USER_INPUT, "session.checkpoint", "user_marked", null,
+            EvidenceStatus.OK, "Manual checkpoint"
+        ))
+        database.insert(EvidenceRecord(
+            "keep-record", "keep-me", 2_100L, 1_600L,
+            EvidenceSource.USER_INPUT, "session.checkpoint", "user_marked", null,
+            EvidenceStatus.OK, "Manual checkpoint"
+        ))
+
+        assertTrue(database.deleteSession("delete-me"))
+        assertEquals(listOf("keep-me"), database.sessions().map { it.sessionId })
+        assertEquals(listOf("keep-record"), database.recordsForSession("keep-me").map { it.evidenceId })
+        assertEquals(1, database.count())
+    }
+
+    @Test
     fun versionOneDatabaseMigrationPreservesRecordsAndReconstructsSession() {
         database.close()
         context.deleteDatabase("ff_evidence.db")
