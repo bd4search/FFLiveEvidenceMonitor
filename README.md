@@ -16,7 +16,7 @@ A privacy-first Android companion for collecting and reviewing device-performanc
 - [x] Free Fire / Free Fire MAX settings-profile domain model with game-edition, device, timestamp, capture-source and UI-reported range validation.
 - [ ] Real-device validation across Android versions and vendors.
 - [x] Local Free Fire settings-profile UI, persistence, list, edit and delete.
-- [ ] Settings-profile history snapshots and evidence-session linkage.
+- [x] Settings-profile revision history and optional evidence-session linkage.
 - [ ] Game Turbo / OEM gaming-settings observation workflow.
 - [ ] Guided touch diagnostic surface (app-local only).
 - [ ] Validated game-specific visual model and labelled dataset.
