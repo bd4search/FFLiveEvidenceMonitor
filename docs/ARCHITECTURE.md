@@ -27,7 +27,7 @@ The app collects device-performance and general game-session evidence. It uses A
 Android `MotionEvent` reports pointer events delivered to a View. It can measure touch behavior on this app's own diagnostic surface, not another app's private raw touch stream.
 
 ## Visual analysis
-Start with manual frame review and annotations. ML Kit generic object detection can return bounding boxes and tracking IDs, but its built-in categories are coarse and are not proof of a specific game event. Any later custom model requires consented labelled data, held-out evaluation, precision/recall reporting, confidence calibration and a human correction path.
+Start with manual frame review and annotations. ML Kit generic object detection can return bounding boxes and tracking IDs, but its built-in categories are coarse and are not proof of a specific game event. Any later custom model requires consented labelled data, session/device-held-out evaluation, precision/recall reporting, confidence calibration, a human correction path and an explicit abstention path. Each result must identify its model version and exact evidence IDs. A model output is never proof of server-side game state.
 
 ## Data and performance
 - Room for structured session/evidence metadata.
