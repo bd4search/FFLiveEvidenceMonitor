@@ -330,7 +330,10 @@ class MainActivity : Activity() {
             try {
                 val output = contentResolver.openOutputStream(uri)
                     ?: throw IllegalStateException("Unable to open selected destination")
-                val sessionId = if (requestCode == REQUEST_EXPORT_SESSION_JSON) pendingSessionExportId else null\n                val json = if (sessionId == null) evidenceDatabase.exportJson() else evidenceDatabase.exportSessionJson(sessionId)\n                output.bufferedWriter().use { it.write(json) }\n                pendingSessionExportId = null
+                val sessionId = if (requestCode == REQUEST_EXPORT_SESSION_JSON) pendingSessionExportId else null
+                val json = if (sessionId == null) evidenceDatabase.exportJson() else evidenceDatabase.exportSessionJson(sessionId)
+                output.bufferedWriter().use { it.write(json) }
+                pendingSessionExportId = null
                 Toast.makeText(this, "Evidence JSON exported", Toast.LENGTH_SHORT).show()
             } catch (error: Exception) {
                 Toast.makeText(this, "Export failed", Toast.LENGTH_LONG).show()
@@ -359,7 +362,8 @@ class MainActivity : Activity() {
     )
 
     companion object {
-        private const val REQUEST_EXPORT_JSON = 4102\n        private const val REQUEST_EXPORT_SESSION_JSON = 4103
+        private const val REQUEST_EXPORT_JSON = 4102
+        private const val REQUEST_EXPORT_SESSION_JSON = 4103
     }
 
     private fun String?.orUnknown(): String =
