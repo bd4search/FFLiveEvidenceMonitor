@@ -13,9 +13,9 @@ data class DeviceProfile(
     fun toDisplayText(): String = buildString {
         appendLine("$manufacturer $model")
         appendLine("Android ${androidRelease} (API ${apiLevel})")
-        appendLine("Display: ${displayWidthPx} × ${displayHeightPx} px")
+        appendLine("Current app window area: ${displayWidthPx} × ${displayHeightPx} px")
         appendLine("Density: ${densityDpi} dpi")
         val refresh = refreshRateHz?.let { "%.1f Hz".format(it) } ?: "Unavailable"
-        append("Refresh capability: $refresh")
+        append("Current refresh rate: $refresh")
     }
 }
