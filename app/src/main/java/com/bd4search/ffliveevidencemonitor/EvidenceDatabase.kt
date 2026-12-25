@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class EvidenceSession(
+data class SessionSummary(\n    val sessionId: String,\n    val startedAtUtcMs: Long,\n    val endedAtUtcMs: Long?,\n    val state: String,\n    val recordCount: Int\n)\n\ndata class EvidenceSession(
     val sessionId: String,
     val startedAtUtcMs: Long,
     val startedElapsedRealtimeMs: Long,
@@ -174,6 +174,109 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
             put("method", record.method)
         }
         writableDatabase.insertOrThrow("evidence_records", null, values)
+    }
+
+    @Synchronized
+    fun sessionSummaries(): List<SessionSummary> {
+        val result = mutableListOf<SessionSummary>()
+        readableDatabase.rawQuery(
+            """SELECT s.session_id, s.started_at_utc_ms, s.ended_at_utc_ms, s.state,
+                COUNT(e.evidence_id) AS record_count
+                FROM evidence_sessions s
+                LEFT JOIN evidence_records e ON e.session_id = s.session_id
+                GROUP BY s.session_id
+                ORDER BY s.started_at_utc_ms DESC, s.session_id DESC""".trimIndent(),
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val endedIndex = cursor.getColumnIndexOrThrow("ended_at_utc_ms")
+                result += SessionSummary(
+                    sessionId = cursor.getString(cursor.getColumnIndexOrThrow("session_id")),
+                    startedAtUtcMs = cursor.getLong(cursor.getColumnIndexOrThrow("started_at_utc_ms")),
+                    endedAtUtcMs = if (cursor.isNull(endedIndex)) null else cursor.getLong(endedIndex),
+                    state = cursor.getString(cursor.getColumnIndexOrThrow("state")),
+                    recordCount = cursor.getInt(cursor.getColumnIndexOrThrow("record_count"))
+                )
+            }
+        }
+        return result
+    }
+
+    @Synchronized
+    fun recordsForSession(sessionId: String): List<EvidenceRecord> {
+        val result = mutableListOf<EvidenceRecord>()
+        readableDatabase.query(
+            "evidence_records", null, "session_id = ?", arrayOf(sessionId),
+            null, null, "timestamp_utc_ms ASC, evidence_id ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val valueIndex = cursor.getColumnIndexOrThrow("value")
+                val unitIndex = cursor.getColumnIndexOrThrow("unit")
+                result += EvidenceRecord(
+                    evidenceId = cursor.getString(cursor.getColumnIndexOrThrow("evidence_id")),
+                    sessionId = cursor.getString(cursor.getColumnIndexOrThrow("session_id")),
+                    timestampUtcMs = cursor.getLong(cursor.getColumnIndexOrThrow("timestamp_utc_ms")),
+                    elapsedRealtimeMs = cursor.getLong(cursor.getColumnIndexOrThrow("elapsed_realtime_ms")),
+                    source = EvidenceSource.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("source"))),
+                    metric = cursor.getString(cursor.getColumnIndexOrThrow("metric")),
+                    value = if (cursor.isNull(valueIndex)) null else cursor.getString(valueIndex),
+                    unit = if (cursor.isNull(unitIndex)) null else cursor.getString(unitIndex),
+                    status = EvidenceStatus.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("status"))),
+                    method = cursor.getString(cursor.getColumnIndexOrThrow("method"))
+                )
+            }
+        }
+        return result
+    }
+
+    @Synchronized
+    fun deleteSession(sessionId: String): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        return try {
+            db.delete("evidence_records", "session_id = ?", arrayOf(sessionId))
+            val deleted = db.delete("evidence_sessions", "session_id = ?", arrayOf(sessionId))
+            db.setTransactionSuccessful()
+            deleted == 1
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
+    fun exportSessionJson(sessionId: String): String {
+        val session = sessions().firstOrNull { it.sessionId == sessionId }
+            ?: throw IllegalArgumentException("Unknown session")
+        val root = JSONObject().apply {
+            put("schema_version", 2)
+            put("exported_at_utc_ms", System.currentTimeMillis())
+            put("sessions", JSONArray().put(JSONObject().apply {
+                put("session_id", session.sessionId)
+                put("started_at_utc_ms", session.startedAtUtcMs)
+                put("started_elapsed_realtime_ms", session.startedElapsedRealtimeMs)
+                put("ended_at_utc_ms", session.endedAtUtcMs ?: JSONObject.NULL)
+                put("ended_elapsed_realtime_ms", session.endedElapsedRealtimeMs ?: JSONObject.NULL)
+                put("state", session.state)
+                put("device_profile", session.deviceProfileJson?.let { JSONObject(it) } ?: JSONObject.NULL)
+            }))
+            put("records", JSONArray().apply {
+                recordsForSession(sessionId).forEach { record ->
+                    put(JSONObject().apply {
+                        put("evidence_id", record.evidenceId)
+                        put("session_id", record.sessionId)
+                        put("timestamp_utc_ms", record.timestampUtcMs)
+                        put("elapsed_realtime_ms", record.elapsedRealtimeMs)
+                        put("source", record.source.name)
+                        put("metric", record.metric)
+                        put("value", record.value ?: JSONObject.NULL)
+                        put("unit", record.unit ?: JSONObject.NULL)
+                        put("status", record.status.name)
+                        put("method", record.method)
+                    })
+                }
+            })
+        }
+        return root.toString(2)
     }
 
     @Synchronized
