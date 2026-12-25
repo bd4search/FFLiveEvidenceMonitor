@@ -58,3 +58,12 @@ Clean clone builds; dependency/license audit; manifest permission audit; no keys
 - JPEG files remain in app-private storage; deleting a session removes its private frame directory.
 - Verify rotation and selected-window resize behavior; this remains a device-level gate before Phase 4 completion.
 - Confirm no network permission, automatic upload, hidden capture, or capture without explicit system consent.
+
+
+## Cross-device compatibility matrix
+- Android 5.0–7.x: core diagnostics and user-consented MediaProjection where the OS supports it; no thermal-status API; legacy notification behavior.
+- Android 8–9: core diagnostics and MediaProjection; notification channels and foreground-service start compatibility.
+- Android 10–13: thermal status where available; MediaProjection foreground-service requirements.
+- Android 14+: typed MediaProjection foreground service and per-session consent; app-window sharing depends on OS UI/device implementation.
+- Low-memory devices: core features remain available; reduce sampling and disable optional on-device visual inference when the memory budget is insufficient.
+- Tests must include API 21, 26, 29, 33, 34 and current API emulators where available, plus at least one low-memory physical Android device.
