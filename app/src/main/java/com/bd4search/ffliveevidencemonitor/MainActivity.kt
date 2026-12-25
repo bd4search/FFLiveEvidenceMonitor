@@ -191,6 +191,7 @@ class MainActivity : Activity() {
             Choreographer.getInstance().postFrameCallback(frameCallback)
             updateEvidenceStatus()
         } else {
+            stopScreenEvidenceService()
             Choreographer.getInstance().removeFrameCallback(frameCallback)
             val frameSummary = frameTimingTracker.summary(collectDeviceProfile().refreshRateHz ?: 60f)
             if (frameSummary != null) {
@@ -240,6 +241,17 @@ class MainActivity : Activity() {
         } catch (error: Exception) {
             screenCaptureStatus.text = "Unable to start screen capture: ${error.javaClass.simpleName}"
             Toast.makeText(this, "Screen capture could not start", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun stopScreenEvidenceService() {
+        val stopIntent = Intent(this, ScreenEvidenceService::class.java).setAction(ScreenEvidenceService.ACTION_STOP)
+        try {
+            startService(stopIntent)
+            screenCaptureStatus.text = "Screen capture stop requested. Saved samples remain in this session's private storage."
+        } catch (_: Exception) {
+            stopService(Intent(this, ScreenEvidenceService::class.java))
+            screenCaptureStatus.text = "Screen capture service stopped."
         }
     }
 
