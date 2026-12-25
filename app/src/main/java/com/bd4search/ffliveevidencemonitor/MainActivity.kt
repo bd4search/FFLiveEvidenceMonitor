@@ -174,6 +174,10 @@ class MainActivity : Activity() {
         }
         root.addView(historyButton, matchWrap().apply { topMargin = 8 })
         root.addView(Button(this).apply { text = "Compare two sessions"; setOnClickListener { showSessionComparison() } }, matchWrap().apply { topMargin = 8 })
+        root.addView(Button(this).apply {
+            text = "Check for app updates"
+            setOnClickListener { checkForUpdates() }
+        }, matchWrap().apply { topMargin = 8 })
 
         root.addView(TextView(this).apply {
             text = "Diagnostics read public Android APIs. App CPU time is cumulative for this app process, not a CPU percentage. Thermal and battery temperature readings may be unavailable on some devices. No game process, hidden touch data or server-side game state is measured. Evidence records are stored locally in SQLite. JSON export is user-initiated through Android document picker."
@@ -311,7 +315,32 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun capturePerformanceSnapshot() {
+
+    private fun checkForUpdates() {
+        Toast.makeText(this, "Checking GitHub Releases…", Toast.LENGTH_SHORT).show()
+        ReleaseUpdateChecker.check(this) { result ->
+            if (isFinishing || isDestroyed) return@check
+            when (result) {
+                is UpdateCheckResult.Available -> AlertDialog.Builder(this)
+                    .setTitle("Update available: ${result.version}")
+                    .setMessage("A newer APK release is available. Open the official GitHub Release page to review the notes and download it. Android will ask you to approve installation.\\n\\n${result.notes.take(1200)}")
+                    .setNegativeButton("Later", null)
+                    .setPositiveButton("Open release") { _, _ ->
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(result.releaseUrl)))
+                    }
+                    .show()
+                is UpdateCheckResult.UpToDate -> AlertDialog.Builder(this)
+                    .setTitle("You're up to date")
+                    .setMessage("Installed version: ${result.currentVersion}")
+                    .setPositiveButton("OK", null).show()
+                is UpdateCheckResult.Failed -> AlertDialog.Builder(this)
+                    .setTitle("Update check unavailable")
+                    .setMessage(result.reason)
+                    .setPositiveButton("OK", null).show()
+            }
+        }
+    }
+\n    private fun capturePerformanceSnapshot() {
         if (!sessionClock.isRunning) return
         val sample = performanceReader.capture()
         fun add(metric: String, value: String?, unit: String?, method: String) {
