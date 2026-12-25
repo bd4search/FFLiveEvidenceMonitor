@@ -27,13 +27,14 @@ data class EvidenceSession(
 )
 
 class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
-    context, "ff_evidence.db", null, 2
+    context, "ff_evidence.db", null, 3
 ) {
     private val appContext: Context = context.applicationContext
 
     override fun onCreate(db: SQLiteDatabase) {
         createEvidenceTable(db)
         createSessionsTable(db)
+        createFreeFireProfilesTable(db)
     }
 
     private fun createEvidenceTable(db: SQLiteDatabase) {
@@ -93,6 +94,28 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
                 GROUP BY e.session_id""".trimIndent()
             )
         }
+        if (oldVersion < 3) createFreeFireProfilesTable(db)
+    }
+
+    private fun createFreeFireProfilesTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS freefire_settings_profiles (
+                profile_id TEXT PRIMARY KEY NOT NULL,
+                edition TEXT NOT NULL,
+                game_version TEXT,
+                device_manufacturer TEXT NOT NULL,
+                device_model TEXT NOT NULL,
+                android_api_level INTEGER NOT NULL,
+                display_width_px INTEGER,
+                display_height_px INTEGER,
+                refresh_rate_hz REAL,
+                capture_source TEXT NOT NULL,
+                captured_at_utc_ms INTEGER NOT NULL,
+                settings_json TEXT NOT NULL,
+                notes TEXT
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_ff_profiles_captured ON freefire_settings_profiles(captured_at_utc_ms DESC)")
     }
 
     @Synchronized
