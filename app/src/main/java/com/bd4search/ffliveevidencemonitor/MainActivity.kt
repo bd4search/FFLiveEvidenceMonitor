@@ -1,6 +1,7 @@
 package com.bd4search.ffliveevidencemonitor
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.IntentFilter
 import android.view.Choreographer
@@ -8,6 +9,9 @@ import android.os.BatteryManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -35,6 +39,7 @@ class MainActivity : Activity() {
     private lateinit var sessionButton: Button
     private lateinit var checkpointButton: Button
     private lateinit var captureButton: Button
+    private var pendingSessionExportId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -109,6 +114,11 @@ class MainActivity : Activity() {
             }
         }
         root.addView(exportButton, matchWrap().apply { topMargin = 8 })
+        val historyButton = Button(this).apply {
+            text = "Session history & timeline"
+            setOnClickListener { showSessionHistory() }
+        }
+        root.addView(historyButton, matchWrap().apply { topMargin = 8 })
 
         root.addView(TextView(this).apply {
             text = "Phase 2 diagnostics read public Android APIs. App CPU time is cumulative for this app process, not a CPU percentage. Thermal and battery temperature readings may be unavailable on some devices. No game process, hidden touch data or server-side game state is measured. Evidence records are stored locally in SQLite. JSON export is user-initiated through Android document picker."
@@ -218,15 +228,109 @@ class MainActivity : Activity() {
         evidenceStatus.text = "${evidenceStore.recordCount} records • Persistent local SQLite"
     }
 
+    private fun showSessionHistory() {
+        val sessions = evidenceDatabase.sessionSummaries()
+        if (sessions.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Session history")
+                .setMessage("No saved sessions yet. Start and stop a diagnostic session to create history.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val labels = sessions.map { session ->
+            val started = formatter.format(Date(session.startedAtUtcMs))
+            "$started • ${session.state} • ${session.recordCount} records"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Session history")
+            .setItems(labels) { _, index -> showSessionActions(sessions[index].sessionId) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showSessionActions(sessionId: String) {
+        val session = evidenceDatabase.sessions().firstOrNull { it.sessionId == sessionId } ?: return
+        val summary = evidenceDatabase.sessionSummaries().firstOrNull { it.sessionId == sessionId } ?: return
+        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val started = formatter.format(Date(session.startedAtUtcMs))
+        val ended = session.endedAtUtcMs?.let { formatter.format(Date(it)) } ?: "Not recorded"
+        AlertDialog.Builder(this)
+            .setTitle("Session details")
+            .setMessage("State: ${session.state}\nStarted: $started\nEnded: $ended\nEvidence records: ${summary.recordCount}")
+            .setItems(arrayOf("View evidence timeline", "Export this session JSON", "Delete this session")) { _, choice ->
+                when (choice) {
+                    0 -> showSessionTimeline(sessionId)
+                    1 -> exportSession(sessionId)
+                    2 -> confirmDeleteSession(sessionId)
+                }
+            }
+            .setNegativeButton("Back") { _, _ -> showSessionHistory() }
+            .show()
+    }
+
+    private fun showSessionTimeline(sessionId: String) {
+        val records = evidenceDatabase.recordsForSession(sessionId)
+        val formatter = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
+        val timeline = if (records.isEmpty()) {
+            "No evidence records in this session."
+        } else {
+            records.joinToString("\n\n") { record ->
+                val time = formatter.format(Date(record.timestampUtcMs))
+                val value = record.value ?: "Unavailable"
+                val unit = record.unit?.let { " $it" } ?: ""
+                "$time  •  ${record.metric}\n$value$unit\nSource: ${record.source} • Status: ${record.status}\nMethod: ${record.method}"
+            }
+        }
+        val body = TextView(this).apply {
+            text = timeline
+            textSize = 13f
+            setTextColor(0xFF202B3C.toInt())
+            setPadding(28, 16, 28, 16)
+        }
+        val scroll = ScrollView(this).apply { addView(body) }
+        AlertDialog.Builder(this)
+            .setTitle("Evidence timeline (${records.size})")
+            .setView(scroll)
+            .setPositiveButton("Close", null)
+            .setNeutralButton("Session actions") { _, _ -> showSessionActions(sessionId) }
+            .show()
+    }
+
+    private fun exportSession(sessionId: String) {
+        pendingSessionExportId = sessionId
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "ff-session-${sessionId.take(8)}.json")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_SESSION_JSON)
+    }
+
+    private fun confirmDeleteSession(sessionId: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete session?")
+            .setMessage("This permanently deletes this session's metadata and evidence records from this device. Export a copy first if you need one.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                val deleted = evidenceDatabase.deleteSession(sessionId)
+                Toast.makeText(this, if (deleted) "Session deleted" else "Session not found", Toast.LENGTH_SHORT).show()
+                updateEvidenceStatus()
+                showSessionHistory()
+            }
+            .show()
+    }
+
     @Deprecated("Use Activity Result API in a future cleanup")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_EXPORT_JSON && resultCode == RESULT_OK) {
+        if ((requestCode == REQUEST_EXPORT_JSON || requestCode == REQUEST_EXPORT_SESSION_JSON) && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
                 val output = contentResolver.openOutputStream(uri)
                     ?: throw IllegalStateException("Unable to open selected destination")
-                output.bufferedWriter().use { it.write(evidenceDatabase.exportJson()) }
+                val sessionId = if (requestCode == REQUEST_EXPORT_SESSION_JSON) pendingSessionExportId else null\n                val json = if (sessionId == null) evidenceDatabase.exportJson() else evidenceDatabase.exportSessionJson(sessionId)\n                output.bufferedWriter().use { it.write(json) }\n                pendingSessionExportId = null
                 Toast.makeText(this, "Evidence JSON exported", Toast.LENGTH_SHORT).show()
             } catch (error: Exception) {
                 Toast.makeText(this, "Export failed", Toast.LENGTH_LONG).show()
@@ -255,7 +359,7 @@ class MainActivity : Activity() {
     )
 
     companion object {
-        private const val REQUEST_EXPORT_JSON = 4102
+        private const val REQUEST_EXPORT_JSON = 4102\n        private const val REQUEST_EXPORT_SESSION_JSON = 4103
     }
 
     private fun String?.orUnknown(): String =
