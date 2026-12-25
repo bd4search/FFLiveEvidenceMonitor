@@ -58,6 +58,9 @@ class ScreenEvidenceService : Service() {
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val resultData = intent?.getParcelableExtraCompat(EXTRA_RESULT_DATA)
         if (projection != null) return START_NOT_STICKY
+        // A stopped Service instance can receive a new start before Android finishes destroying it.
+        // Reset the stop guard only when accepting a fresh, separately-consented projection token.
+        stopping = false
         sessionId = intent?.getStringExtra(EXTRA_SESSION_ID)
         val validSessionId = try { sessionId?.let { UUID.fromString(it); true } ?: false } catch (_: IllegalArgumentException) { false }
         if (resultCode != android.app.Activity.RESULT_OK || resultData == null || !validSessionId) {
@@ -238,6 +241,10 @@ class ScreenEvidenceService : Service() {
         try { virtualDisplay?.release() } catch (_: Exception) {}
         try { imageReader?.close() } catch (_: Exception) {}
         try { projection?.stop() } catch (_: Exception) {}
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
         worker?.quitSafely()
         worker = null
         workerHandler = null
