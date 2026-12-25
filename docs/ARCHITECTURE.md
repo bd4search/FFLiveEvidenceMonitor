@@ -5,8 +5,8 @@ This is a Free Fire / Free Fire MAX companion, not a game modification tool. It 
 
 ## Current implementation (verified in source)
 - **UI:** Native Android Views in MainActivity; no Compose UI currently.
-- **Domain:** session clock, frame timing, evidence validation, descriptive session comparison, and a user-confirmed Free Fire settings-profile validator.
-- **Data:** SQLite via SQLiteOpenHelper and app-private media storage; Room is not currently used.
+- **Domain:** session clock, frame timing, evidence validation, descriptive session comparison, user-confirmed Free Fire settings-profile validation, append-only profile revision snapshots, and optional profile-to-session links.
+- **Data:** SQLite via one canonical SQLiteOpenHelper (schema v4) and app-private media storage; profile history and session links remain local. Room is not currently used.
 - **Platform adapters:** device/build/display, battery, thermal, app-process CPU time, MediaProjection and release metadata check.
 - **Analysis:** deterministic summaries and an evidence-linked abstention gate. No trained Free Fire visual model or AI chat is implemented.
 
