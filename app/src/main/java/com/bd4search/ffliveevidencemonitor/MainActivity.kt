@@ -6,6 +6,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Bundle
 import android.os.SystemClock
+import android.widget.Toast
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -14,7 +15,8 @@ import android.widget.TextView
 
 class MainActivity : Activity() {
     private val sessionClock = SessionClock()
-    private val evidenceStore = EvidenceSessionStore()
+    private lateinit var evidenceStore: EvidenceSessionStore
+    private lateinit var evidenceDatabase: EvidenceDatabase
     private val performanceReader by lazy { DevicePerformanceReader(this) }
     private lateinit var sessionStatus: TextView
     private lateinit var evidenceStatus: TextView
@@ -25,6 +27,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        evidenceDatabase = EvidenceDatabase(this)
+        evidenceStore = EvidenceSessionStore(evidenceDatabase)
         renderDashboard()
     }
 
@@ -82,9 +86,21 @@ class MainActivity : Activity() {
             }
         }
         root.addView(checkpointButton, matchWrap().apply { topMargin = 8 })
+        val exportButton = Button(this).apply {
+            text = "Export evidence JSON"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "ff-evidence-export.json")
+                }
+                startActivityForResult(intent, REQUEST_EXPORT_JSON)
+            }
+        }
+        root.addView(exportButton, matchWrap().apply { topMargin = 8 })
 
         root.addView(TextView(this).apply {
-            text = "Phase 2 diagnostics read public Android APIs. App CPU time is cumulative for this app process, not a CPU percentage. Thermal and battery temperature readings may be unavailable on some devices. No game process, hidden touch data or server-side game state is measured. Records remain temporary in memory in this build."
+            text = "Phase 2 diagnostics read public Android APIs. App CPU time is cumulative for this app process, not a CPU percentage. Thermal and battery temperature readings may be unavailable on some devices. No game process, hidden touch data or server-side game state is measured. Evidence records are stored locally in SQLite. JSON export is user-initiated through Android document picker."
             textSize = 12f
             setTextColor(0xFF65748A.toInt())
             setPadding(2, 20, 2, 0)
@@ -178,7 +194,23 @@ class MainActivity : Activity() {
     }
 
     private fun updateEvidenceStatus() {
-        evidenceStatus.text = "${evidenceStore.recordCount} records • Temporary local memory"
+        evidenceStatus.text = "${evidenceStore.recordCount} records • Persistent local SQLite"
+    }
+
+    @Deprecated("Use Activity Result API in a future cleanup")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_EXPORT_JSON && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val output = contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Unable to open selected destination")
+                output.bufferedWriter().use { it.write(evidenceDatabase.exportJson()) }
+                Toast.makeText(this, "Evidence JSON exported", Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(this, "Export failed", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
@@ -200,6 +232,10 @@ class MainActivity : Activity() {
         ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.WRAP_CONTENT
     )
+
+    companion object {
+        private const val REQUEST_EXPORT_JSON = 4102
+    }
 
     private fun String?.orUnknown(): String =
         this?.takeIf { it.isNotBlank() } ?: "Unknown"
