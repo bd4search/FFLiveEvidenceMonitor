@@ -60,7 +60,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val retained = lastCustomNonConfigurationInstance as? SessionRuntime
+        val retained = lastNonConfigurationInstance as? SessionRuntime
         if (retained != null) {
             sessionClock = retained.sessionClock
             frameTimingTracker = retained.frameTimingTracker
