@@ -159,7 +159,7 @@ class MainActivity : Activity() {
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
         if (sessionClock.start(nowElapsed)) {
-            evidenceStore.startSession(nowWall, nowElapsed)
+            evidenceStore.startSession(nowWall, nowElapsed, collectDeviceProfile())
             sessionStatus.text = "Session active • Local timer running"
             sessionButton.text = "Stop session"
             checkpointButton.isEnabled = true
