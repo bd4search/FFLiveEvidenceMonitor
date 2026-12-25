@@ -14,6 +14,9 @@
 - Settings profile save appends an immutable revision snapshot.
 - Profile-to-session links require both records to exist and are removed with either parent record.
 - Profile deletion removes current profile, revision history and session links transactionally.
+- Profile JSON export/import round-trip preserves fields; unsupported schemas, invalid ranges and unknown enums are rejected.
+- Import assigns a fresh local profile ID to avoid accidental overwrite.
+- Profile comparison matches setting keys case-insensitively and flags incompatible context without normalization.
 
 ## Android integration
 - Fresh install, launch and database CRUD.
