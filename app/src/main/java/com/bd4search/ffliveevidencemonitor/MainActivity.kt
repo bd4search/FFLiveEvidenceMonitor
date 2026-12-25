@@ -71,6 +71,8 @@ class MainActivity : Activity() {
         }, matchWrap())
         root.addView(sectionTitle("DEVICE PROFILE"), matchWrap())
         root.addView(infoCard(collectDeviceProfile().toDisplayText()), matchWrap())
+        root.addView(sectionTitle("DEVICE COMPATIBILITY").apply { setPadding(2, 18, 2, 8) }, matchWrap())
+        root.addView(infoCard(collectCapabilityProfile().toDisplayText()), matchWrap())
         root.addView(sectionTitle("BATTERY").apply { setPadding(2, 18, 2, 8) }, matchWrap())
         root.addView(infoCard(readBatteryStatus()), matchWrap())
         root.addView(sectionTitle("SESSION").apply { setPadding(2, 18, 2, 8) }, matchWrap())
@@ -158,6 +160,19 @@ class MainActivity : Activity() {
             displayHeightPx = metrics.heightPixels,
             densityDpi = metrics.densityDpi,
             refreshRateHz = refreshRate
+        )
+    }
+
+    private fun collectCapabilityProfile(): DeviceCapabilityProfile {
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val memory = android.app.ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memory)
+        return DeviceCapabilityProfile.from(
+            apiLevel = android.os.Build.VERSION.SDK_INT,
+            totalRamBytes = memory.totalMem,
+            availableRamBytes = memory.availMem,
+            processorCount = Runtime.getRuntime().availableProcessors(),
+            isLowRamDevice = activityManager.isLowRamDevice
         )
     }
 
