@@ -18,7 +18,8 @@ A privacy-first Android companion for collecting and reviewing device-performanc
 - [ ] Held-out model evaluation, confidence calibration and false-positive analysis.
 - [x] Release signing configuration and tag-triggered GitHub Release workflow scaffold (requires repository signing secrets).
 - [ ] Configure signing secrets, validate a signed release APK, accessibility and final release audit.
-- [ ] In-app update checker and user-approved installer handoff.
+- [x] User-initiated GitHub latest-release check and release-page handoff.
+- [ ] Direct APK download/install handoff and end-to-end old-to-new upgrade validation.
 
 CI passing means the code compiled and the configured automated tests passed for that commit. It does not prove device compatibility, MediaProjection behavior on every OEM, or AI accuracy.
 
@@ -36,7 +37,7 @@ The install baseline is Android 5.0 (API 21). Runtime features vary by OS versio
 
 - Screen capture requires the Android system consent prompt and displays an ongoing notification with a stop control.
 - Captures and evidence are stored locally; export is user initiated.
-- No automatic upload or analytics SDK is included in the baseline.
+- No automatic upload or analytics SDK is included. The INTERNET permission is used only for the user-initiated GitHub release check; captured evidence is not sent.
 - The app does not read Free Fire private memory/files, inject input, modify the game, bypass platform protections or claim access to server-side hit registration.
 - It does not promise headshot percentages or guaranteed gameplay outcomes.
 
@@ -58,7 +59,7 @@ Create and back up the signing key securely outside the repository. Never commit
 
 To publish after secrets and release checks are ready, push a stable tag such as `v0.1.0`. The workflow validates the tag and derives Android version metadata from it. Reusing an existing GitHub Release tag is not an update path; publish a new higher version instead.
 
-The current workflow publishes APK files to GitHub Releases. An in-app update checker is not implemented yet; Android will still require user approval to install an APK downloaded outside an app store.
+The app includes a user-initiated latest-release check. It contacts the GitHub Releases API only when the user taps the check button, then opens the official release page if a newer stable version is found. It does not silently download or install an APK. Android still requires user approval to install an APK downloaded outside an app store.
 
 Download debug artifacts from the successful run's Actions page:
 https://github.com/bd4search/FFLiveEvidenceMonitor/actions
