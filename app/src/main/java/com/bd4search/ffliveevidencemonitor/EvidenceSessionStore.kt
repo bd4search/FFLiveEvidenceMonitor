@@ -29,6 +29,7 @@ class EvidenceSessionStore(private val database: EvidenceDatabase? = null) {
 
     val records: List<EvidenceRecord> get() = mutableRecords.toList()
     val activeSession: Boolean get() = activeSessionId != null
+    val activeSessionIdentifier: String? get() = activeSessionId
     val recordCount: Int get() = database?.count() ?: mutableRecords.size
 
     fun startSession(wallTimeMs: Long, elapsedRealtimeMs: Long, profile: DeviceProfile? = null): String? {
