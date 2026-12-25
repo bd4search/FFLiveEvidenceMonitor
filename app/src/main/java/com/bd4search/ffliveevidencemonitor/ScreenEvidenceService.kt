@@ -39,6 +39,7 @@ class ScreenEvidenceService : Service() {
     private var workerHandler: Handler? = null
     private var sessionId: String? = null
     private var savedFrames = 0
+    private var savedBytes = 0L
     private var nextSampleAtMs = 0L
     private var lastFrameAtMs = 0L
     private var stopping = false
@@ -144,12 +145,27 @@ class ScreenEvidenceService : Service() {
             val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
             try {
                 val folder = File(filesDir, "screen_evidence/${sessionId}").apply { mkdirs() }
+                val maxDimension = maxOf(cropped.width, cropped.height)
+                val scale = minOf(1f, MAX_DIMENSION.toFloat() / maxDimension.toFloat())
+                val outputBitmap = if (scale < 1f) {
+                    Bitmap.createScaledBitmap(
+                        cropped,
+                        (cropped.width * scale).toInt().coerceAtLeast(1),
+                        (cropped.height * scale).toInt().coerceAtLeast(1),
+                        true
+                    )
+                } else cropped
                 val file = File(folder, "frame_${System.currentTimeMillis()}_${savedFrames + 1}.jpg")
-                FileOutputStream(file).use { out ->
-                    cropped.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                try {
+                    FileOutputStream(file).use { out ->
+                        outputBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                    }
+                } finally {
+                    if (outputBitmap !== cropped) outputBitmap.recycle()
                 }
-                if (file.length() > 0L) {
+                if (file.length() > 0L && savedBytes + file.length() <= MAX_TOTAL_BYTES) {
                     savedFrames++
+                    savedBytes += file.length()
                     EvidenceDatabase(this).use { db ->
                         db.insert(EvidenceRecord(
                             evidenceId = UUID.randomUUID().toString(),
@@ -166,6 +182,7 @@ class ScreenEvidenceService : Service() {
                     }
                 } else {
                     file.delete()
+                    if (savedBytes >= MAX_TOTAL_BYTES || file.length() > MAX_TOTAL_BYTES) savedFrames = MAX_FRAMES
                 }
             } finally {
                 if (cropped !== padded) cropped.recycle()
@@ -225,6 +242,8 @@ class ScreenEvidenceService : Service() {
         private const val NOTIFICATION_ID = 702
         private const val SAMPLE_INTERVAL_MS = 1_000L
         private const val MAX_FRAMES = 120
+        private const val MAX_DIMENSION = 1280
+        private const val MAX_TOTAL_BYTES = 32L * 1024L * 1024L
         private const val JPEG_QUALITY = 75
     }
 }
