@@ -140,6 +140,35 @@ class EvidenceDatabaseTest {
     }
 
     @Test
+    fun versionThreeDatabaseMigrationAddsProfileHistoryAndSessionLinks() {
+        database.close()
+        context.deleteDatabase("ff_evidence.db")
+        val legacy = object : SQLiteOpenHelper(context, "ff_evidence.db", null, 3) {
+            override fun onCreate(db: SQLiteDatabase) {
+                db.execSQL("""CREATE TABLE freefire_settings_profiles (
+                    profile_id TEXT PRIMARY KEY NOT NULL, edition TEXT NOT NULL, game_version TEXT,
+                    device_manufacturer TEXT NOT NULL, device_model TEXT NOT NULL,
+                    android_api_level INTEGER NOT NULL, display_width_px INTEGER,
+                    display_height_px INTEGER, refresh_rate_hz REAL, capture_source TEXT NOT NULL,
+                    captured_at_utc_ms INTEGER NOT NULL, settings_json TEXT NOT NULL, notes TEXT
+                )""")
+            }
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        legacy.writableDatabase
+        legacy.close()
+        database = EvidenceDatabase(context)
+        val historyTable = database.readableDatabase.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='freefire_profile_history'", null
+        ).use { it.moveToFirst() }
+        val linksTable = database.readableDatabase.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='freefire_profile_sessions'", null
+        ).use { it.moveToFirst() }
+        assertTrue(historyTable)
+        assertTrue(linksTable)
+    }
+
+    @Test
     fun versionOneDatabaseMigrationPreservesRecordsAndReconstructsSession() {
         database.close()
         context.deleteDatabase("ff_evidence.db")
