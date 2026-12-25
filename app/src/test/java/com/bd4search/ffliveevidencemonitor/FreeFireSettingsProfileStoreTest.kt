@@ -62,6 +62,43 @@ class FreeFireSettingsProfileStoreTest {
         }
     }
 
+    @Test fun savesAppendImmutableProfileHistory() {
+        val (database, store) = newStore()
+        try {
+            store.save(sample())
+            store.save(sample().copy(settings = listOf(NumericGameSetting("general", 100, 0, 200))))
+            val history = store.history("profile-1")
+            assertEquals(2, history.size)
+            assertTrue(history.first().contains("\"value\":100"))
+        } finally { database.close() }
+    }
+
+    @Test fun profileCanBeLinkedToExistingSessionAndDeletedCleanly() {
+        val (database, store) = newStore()
+        try {
+            store.save(sample())
+            database.createSession("session-linked", 1_000L, 500L, null)
+            store.linkToSession("profile-1", "session-linked")
+            assertEquals(listOf("session-linked"), store.sessionsForProfile("profile-1"))
+            assertTrue(store.delete("profile-1"))
+            assertTrue(store.history("profile-1").isEmpty())
+            assertTrue(store.sessionsForProfile("profile-1").isEmpty())
+        } finally { database.close() }
+    }
+
+    @Test fun cannotLinkUnknownSessionOrProfile() {
+        val (database, store) = newStore()
+        try {
+            store.save(sample())
+            assertThrows(IllegalArgumentException::class.java) {
+                store.linkToSession("profile-1", "missing-session")
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                store.linkToSession("missing-profile", "missing-session")
+            }
+        } finally { database.close() }
+    }
+
     @Test fun profileTableIsOwnedByEvidenceDatabaseSchema() {
         val (database, store) = newStore()
         try {
