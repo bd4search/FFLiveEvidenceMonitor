@@ -38,3 +38,20 @@ Battery/thermal/storage tests, accessibility, localization, dependency/license r
 6. Performance and release hardening.
 
 Do not start custom ML before the evidence pipeline and evaluation dataset are ready.
+
+## AI reliability and acceptance gates
+
+The app must not claim that an AI is error-free. Every future model result must be linked to the exact evidence frames and model version. Missing, stale, invalid or weak evidence must produce an explicit abstention rather than a guessed label.
+
+Before enabling any event-specific model:
+- Define the exact visual task and what it cannot infer.
+- Build a consented, provenance-tracked labelled dataset with independent labels and adjudication for disagreements.
+- Split evaluation by whole session and device; never randomly split adjacent frames across train/test.
+- Keep a locked held-out test set and publish confusion matrix, precision, recall, F1, false-positive rate, calibration and subgroup/device results.
+- Test blur, compression, occlusion, overlays, variable frame rate, screen scaling, display rotation and unsupported scenes.
+- Version model, preprocessing, label schema and thresholds together.
+- Require human correction/feedback; never present a visual estimate as server-confirmed game truth.
+- Add an abstention path for low confidence, out-of-distribution input, missing frames and unsupported device profiles.
+- Keep inference on-device and optional; do not block session recording or silently upload evidence.
+
+No custom model is considered production-ready until the above evidence and evaluation artifacts are reviewed. No accuracy percentage may be claimed without measured held-out results.
