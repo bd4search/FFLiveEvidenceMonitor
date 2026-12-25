@@ -27,7 +27,7 @@ data class EvidenceSession(
 )
 
 class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
-    context, "ff_evidence.db", null, 3
+    context, "ff_evidence.db", null, 4
 ) {
     private val appContext: Context = context.applicationContext
 
@@ -35,6 +35,7 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
         createEvidenceTable(db)
         createSessionsTable(db)
         createFreeFireProfilesTable(db)
+        createProfileHistoryTables(db)
     }
 
     private fun createEvidenceTable(db: SQLiteDatabase) {
@@ -95,6 +96,24 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
             )
         }
         if (oldVersion < 3) createFreeFireProfilesTable(db)
+        if (oldVersion < 4) createProfileHistoryTables(db)
+    }
+
+    private fun createProfileHistoryTables(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS freefire_profile_history (
+            history_id TEXT PRIMARY KEY NOT NULL,
+            profile_id TEXT NOT NULL,
+            saved_at_utc_ms INTEGER NOT NULL,
+            profile_json TEXT NOT NULL
+        )""".trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_ff_profile_history ON freefire_profile_history(profile_id, saved_at_utc_ms DESC)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS freefire_profile_sessions (
+            profile_id TEXT NOT NULL,
+            session_id TEXT NOT NULL,
+            linked_at_utc_ms INTEGER NOT NULL,
+            PRIMARY KEY(profile_id, session_id)
+        )""".trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_ff_profile_sessions_session ON freefire_profile_sessions(session_id)")
     }
 
     private fun createFreeFireProfilesTable(db: SQLiteDatabase) {
@@ -268,6 +287,7 @@ class EvidenceDatabase(context: Context) : SQLiteOpenHelper(
         val db = writableDatabase
         db.beginTransaction()
         val deleted = try {
+            db.delete("freefire_profile_sessions", "session_id = ?", arrayOf(sessionId))
             db.delete("evidence_records", "session_id = ?", arrayOf(sessionId))
             val count = db.delete("evidence_sessions", "session_id = ?", arrayOf(sessionId))
             db.setTransactionSuccessful()
