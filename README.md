@@ -69,6 +69,7 @@ https://github.com/bd4search/FFLiveEvidenceMonitor/actions
 - `docs/EVIDENCE_SCHEMA.md` — evidence and session schema.
 - `docs/ROADMAP.md` — implementation and acceptance gates.
 - `docs/TEST_PLAN.md` — automated, device, privacy and AI evaluation tests.
+- `docs/RELEASE.md` — secure signing-key setup, GitHub Release workflow and upgrade checklist.
 
 ## Official Android references
 
