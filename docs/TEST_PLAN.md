@@ -11,6 +11,9 @@
 - Session-specific export contains only the selected session.
 - Session deletion removes only the selected session and its evidence in one transaction.
 - v1 database migration preserves evidence and reconstructs lifecycle state.
+- Settings profile save appends an immutable revision snapshot.
+- Profile-to-session links require both records to exist and are removed with either parent record.
+- Profile deletion removes current profile, revision history and session links transactionally.
 
 ## Android integration
 - Fresh install, launch and database CRUD.
