@@ -15,12 +15,13 @@ object SessionComparison {
      * This is descriptive, not a causal or gameplay-performance verdict.
      */
     fun compare(earlier: List<EvidenceRecord>, later: List<EvidenceRecord>): List<MetricDelta> {
-        fun latest(records: List<EvidenceRecord>): Map<String, EvidenceRecord> =
+        fun latest(records: List<EvidenceRecord>): Map<String, Pair<EvidenceRecord, Double>> =
             records.asSequence()
                 .filter { it.status == EvidenceStatus.OK && it.value != null }
                 .mapNotNull { record ->
-                    val number = record.value?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return@mapNotNull null
-                    (record.metric to (record to number))
+                    val number = record.value?.toDoubleOrNull()?.takeIf { it.isFinite() }
+                        ?: return@mapNotNull null
+                    record.metric to (record to number)
                 }
                 .groupBy({ it.first }, { it.second })
                 .mapValues { (_, values) -> values.maxBy { it.first.timestampUtcMs } }
