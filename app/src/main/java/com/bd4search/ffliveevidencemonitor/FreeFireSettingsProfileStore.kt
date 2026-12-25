@@ -37,16 +37,23 @@ class FreeFireSettingsProfileStore(
             }.toString())
             put("notes", profile.notes)
         }
-        val result = database.writableDatabase.insertWithOnConflict(
-            "freefire_settings_profiles", null, values, SQLiteDatabase.CONFLICT_REPLACE
-        )
-        check(result != -1L) { "Unable to save settings profile" }
-        database.writableDatabase.insertOrThrow("freefire_profile_history", null, ContentValues().apply {
-            put("history_id", java.util.UUID.randomUUID().toString())
-            put("profile_id", profile.profileId)
-            put("saved_at_utc_ms", System.currentTimeMillis())
-            put("profile_json", profileToJson(profile).toString())
-        })
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            val result = db.insertWithOnConflict(
+                "freefire_settings_profiles", null, values, SQLiteDatabase.CONFLICT_REPLACE
+            )
+            check(result != -1L) { "Unable to save settings profile" }
+            db.insertOrThrow("freefire_profile_history", null, ContentValues().apply {
+                put("history_id", java.util.UUID.randomUUID().toString())
+                put("profile_id", profile.profileId)
+                put("saved_at_utc_ms", System.currentTimeMillis())
+                put("profile_json", profileToJson(profile).toString())
+            })
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     @Synchronized
@@ -126,15 +133,31 @@ class FreeFireSettingsProfileStore(
 
     @Synchronized
     fun linkToSession(profileId: String, sessionId: String) {
-        require(get(profileId) != null) { "Settings profile not found" }
-        require(database.sessions().any { it.sessionId == sessionId }) { "Session not found" }
-        database.writableDatabase.insertWithOnConflict(
-            "freefire_profile_sessions", null, ContentValues().apply {
-                put("profile_id", profileId)
-                put("session_id", sessionId)
-                put("linked_at_utc_ms", System.currentTimeMillis())
-            }, SQLiteDatabase.CONFLICT_REPLACE
-        )
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            val profileExists = db.rawQuery(
+                "SELECT 1 FROM freefire_settings_profiles WHERE profile_id = ? LIMIT 1",
+                arrayOf(profileId)
+            ).use { it.moveToFirst() }
+            require(profileExists) { "Settings profile not found" }
+            val sessionExists = db.rawQuery(
+                "SELECT 1 FROM evidence_sessions WHERE session_id = ? LIMIT 1",
+                arrayOf(sessionId)
+            ).use { it.moveToFirst() }
+            require(sessionExists) { "Session not found" }
+            val inserted = db.insertWithOnConflict(
+                "freefire_profile_sessions", null, ContentValues().apply {
+                    put("profile_id", profileId)
+                    put("session_id", sessionId)
+                    put("linked_at_utc_ms", System.currentTimeMillis())
+                }, SQLiteDatabase.CONFLICT_REPLACE
+            )
+            check(inserted != -1L) { "Unable to link profile to session" }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     @Synchronized
