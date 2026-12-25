@@ -26,9 +26,16 @@ import java.util.zip.ZipOutputStream
 import android.widget.ScrollView
 import android.widget.TextView
 
+private data class SessionRuntime(
+    val sessionClock: SessionClock,
+    val frameTimingTracker: FrameTimingTracker,
+    val evidenceDatabase: EvidenceDatabase,
+    val evidenceStore: EvidenceSessionStore
+)
+
 class MainActivity : Activity() {
-    private val sessionClock = SessionClock()
-    private val frameTimingTracker = FrameTimingTracker()
+    private lateinit var sessionClock: SessionClock
+    private lateinit var frameTimingTracker: FrameTimingTracker
     private val frameCallback: Choreographer.FrameCallback =
         object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
@@ -53,9 +60,35 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        evidenceDatabase = EvidenceDatabase(this)
-        evidenceStore = EvidenceSessionStore(evidenceDatabase)
+        val retained = lastCustomNonConfigurationInstance as? SessionRuntime
+        if (retained != null) {
+            sessionClock = retained.sessionClock
+            frameTimingTracker = retained.frameTimingTracker
+            evidenceDatabase = retained.evidenceDatabase
+            evidenceStore = retained.evidenceStore
+        } else {
+            evidenceDatabase = EvidenceDatabase(applicationContext)
+            evidenceStore = EvidenceSessionStore(evidenceDatabase)
+            sessionClock = SessionClock()
+            frameTimingTracker = FrameTimingTracker()
+        }
         renderDashboard()
+        if (sessionClock.isRunning) {
+            sessionStatus.text = "Session active • Timer preserved"
+            sessionButton.text = "Stop session"
+            checkpointButton.isEnabled = true
+            captureButton.isEnabled = true
+            (captureButton.tag as? Button)?.isEnabled = true
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
+    }
+
+    override fun onRetainNonConfigurationInstance(): Any =
+        SessionRuntime(sessionClock, frameTimingTracker, evidenceDatabase, evidenceStore)
+
+    override fun onDestroy() {
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        super.onDestroy()
     }
 
     private fun renderDashboard() {
@@ -143,7 +176,7 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply { text = "Compare two sessions"; setOnClickListener { showSessionComparison() } }, matchWrap().apply { topMargin = 8 })
 
         root.addView(TextView(this).apply {
-            text = "Phase 2 diagnostics read public Android APIs. App CPU time is cumulative for this app process, not a CPU percentage. Thermal and battery temperature readings may be unavailable on some devices. No game process, hidden touch data or server-side game state is measured. Evidence records are stored locally in SQLite. JSON export is user-initiated through Android document picker."
+            text = "Diagnostics read public Android APIs. App CPU time is cumulative for this app process, not a CPU percentage. Thermal and battery temperature readings may be unavailable on some devices. No game process, hidden touch data or server-side game state is measured. Evidence records are stored locally in SQLite. JSON export is user-initiated through Android document picker."
             textSize = 12f
             setTextColor(0xFF65748A.toInt())
             setPadding(2, 20, 2, 0)
