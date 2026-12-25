@@ -21,6 +21,7 @@ The app collects device-performance and general game-session evidence. It uses A
 - Handle projection stop callbacks, rotation, display-size changes and app-window selection.
 - Bound resolution, frame rate and buffers; drop stale frames under load.
 - Do not upload captures automatically; allow user retention and deletion.
+- The INTERNET permission is reserved for an explicit user-triggered GitHub latest-release metadata check. The update checker sends no captured frames or session evidence.
 - Never start hidden capture at boot.
 
 ## Touch diagnostics boundary
@@ -38,4 +39,4 @@ Start with manual frame review and annotations. ML Kit generic object detection 
 - Measure the monitor's own CPU, memory, battery and storage overhead.
 
 ## Privacy and security
-No analytics/ads SDK by default, no automatic uploads, no unrelated permissions, no precise location, no contacts, no account identifiers. Redact optional device identifiers in exports. Keep signing keys and credentials out of Git. Every metric reports `OK`, `UNAVAILABLE`, `PERMISSION_DENIED`, `UNSUPPORTED`, `STALE` or `ERROR`; missing data is never zero.
+No analytics/ads SDK by default, no automatic uploads, no precise location, no contacts, no account identifiers. INTERNET is used only by the user-triggered GitHub release checker; it does not transmit evidence. Redact optional device identifiers in exports. Keep signing keys and credentials out of Git. Every metric reports `OK`, `UNAVAILABLE`, `PERMISSION_DENIED`, `UNSUPPORTED`, `STALE` or `ERROR`; missing data is never zero.
