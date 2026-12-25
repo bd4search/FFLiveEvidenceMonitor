@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private lateinit var captureButton: Button
     private lateinit var screenCaptureStatus: TextView
     private var pendingSessionExportId: String? = null
+    private var pendingProfileExport: FreeFireSettingsProfile? = null
     private var pendingBundleExportId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -124,6 +125,10 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply {
             text = "View saved profiles"
             setOnClickListener { showSettingsProfileList() }
+        }, matchWrap().apply { topMargin = 8 })
+        root.addView(Button(this).apply {
+            text = "Import settings profile JSON"
+            setOnClickListener { openSettingsProfileImport() }
         }, matchWrap().apply { topMargin = 8 })
 
         root.addView(sectionTitle("SESSION").apply { setPadding(2, 18, 2, 8) }, matchWrap())
@@ -559,6 +564,36 @@ class MainActivity : Activity() {
     @Deprecated("Use Activity Result API in a future cleanup")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_IMPORT_PROFILE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException("Unable to read selected file")
+                require(json.length <= MAX_PROFILE_IMPORT_CHARS) { "Profile file is too large" }
+                val imported = FreeFireSettingsProfileCodec.import(json, java.util.UUID.randomUUID().toString())
+                    .copy(captureSource = SettingsCaptureSource.IMPORTED, capturedAtUtcMs = System.currentTimeMillis())
+                FreeFireSettingsProfileStore(evidenceDatabase).save(imported)
+                Toast.makeText(this, "Profile imported as a new local profile", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                AlertDialog.Builder(this).setTitle("Import failed")
+                    .setMessage(error.message ?: "The selected profile could not be imported.")
+                    .setPositiveButton("OK", null).show()
+            }
+            return
+        }
+        if (requestCode == REQUEST_EXPORT_PROFILE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val profile = pendingProfileExport ?: return
+            try {
+                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                    it.write(FreeFireSettingsProfileCodec.export(profile))
+                } ?: throw IllegalStateException("Unable to open selected file")
+                Toast.makeText(this, "Settings profile exported", Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(this, "Profile export failed", Toast.LENGTH_LONG).show()
+            } finally { pendingProfileExport = null }
+            return
+        }
         if (requestCode == REQUEST_SCREEN_CAPTURE) {
             if (resultCode == RESULT_OK && data != null) {
                 startScreenEvidenceService(resultCode, data)
@@ -622,12 +657,13 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this).setTitle("Settings profile")
             .setMessage(details)
-            .setItems(arrayOf("Edit profile", "View revision history", "Link to a session", "Delete profile")) { _, choice ->
+            .setItems(arrayOf("Edit profile", "View revision history", "Link to a session", "Export profile JSON", "Delete profile")) { _, choice ->
                 when (choice) {
                     0 -> showSettingsProfileEditor(profile)
                     1 -> showSettingsProfileHistory(profile)
                     2 -> linkSettingsProfileToSession(profile)
-                    3 -> AlertDialog.Builder(this).setTitle("Delete profile?")
+                    3 -> exportSettingsProfile(profile)
+                    4 -> AlertDialog.Builder(this).setTitle("Delete profile?")
                         .setMessage("This removes the profile, its revision history and session links from local app storage.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Delete") { _, _ ->
@@ -636,6 +672,24 @@ class MainActivity : Activity() {
                         }.show()
                 }
             }.setNegativeButton("Close", null).show()
+    }
+
+    private fun exportSettingsProfile(profile: FreeFireSettingsProfile) {
+        pendingProfileExport = profile
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "freefire-profile-${profile.profileId.take(8)}.json")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_PROFILE)
+    }
+
+    private fun openSettingsProfileImport() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+        }
+        startActivityForResult(intent, REQUEST_IMPORT_PROFILE)
     }
 
     private fun showSettingsProfileHistory(profile: FreeFireSettingsProfile) {
@@ -826,6 +880,9 @@ class MainActivity : Activity() {
         private const val REQUEST_EXPORT_JSON = 4102
         private const val REQUEST_EXPORT_SESSION_JSON = 4103
         private const val REQUEST_EXPORT_SESSION_BUNDLE = 4104
+        private const val REQUEST_IMPORT_PROFILE = 4105
+        private const val REQUEST_EXPORT_PROFILE = 4106
+        private const val MAX_PROFILE_IMPORT_CHARS = 262144
     }
 
     private fun String?.orUnknown(): String =
