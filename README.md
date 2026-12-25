@@ -15,7 +15,8 @@ A privacy-first Android companion for collecting and reviewing device-performanc
 - [x] Descriptive numeric session comparison for metrics shared with matching units.
 - [x] Free Fire / Free Fire MAX settings-profile domain model with game-edition, device, timestamp, capture-source and UI-reported range validation.
 - [ ] Real-device validation across Android versions and vendors.
-- [ ] Free Fire settings-profile UI, persistence, history and session linkage.
+- [x] Local Free Fire settings-profile UI, persistence, list, edit and delete.
+- [ ] Settings-profile history snapshots and evidence-session linkage.
 - [ ] Game Turbo / OEM gaming-settings observation workflow.
 - [ ] Guided touch diagnostic surface (app-local only).
 - [ ] Validated game-specific visual model and labelled dataset.
@@ -31,7 +32,7 @@ CI passing means the code compiled and the configured automated tests passed for
 
 ## Free Fire product scope
 
-The initial product scope is Free Fire and Free Fire MAX. Settings profiles must retain the game edition/version, device context, capture source and the numeric range shown in the user's own game UI. The current settings-profile code validates data only; the profile UI, persistence, recommendation engine and AI Coach are not implemented yet.
+The initial product scope is Free Fire and Free Fire MAX. Settings profiles must retain the game edition/version, device context, capture source and the numeric range shown in the user's own game UI. The app now supports local settings-profile entry, validation, persistence, listing, editing and deletion. Values and ranges are user-entered from the game UI; screenshot parsing, recommendations and AI Coach are not implemented yet.
 
 ## AI reliability
 
