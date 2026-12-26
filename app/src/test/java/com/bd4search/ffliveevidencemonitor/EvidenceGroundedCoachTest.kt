@@ -24,7 +24,7 @@ class EvidenceGroundedCoachTest {
         assertEquals(listOf("ev-1"), report.usedEvidenceIds)
         assertEquals(CoachConfidence.LOW, report.recommendations.single().confidence)
         assertTrue(report.recommendations.single().reversibleAction.contains("one"))
-        assertTrue(report.limitations.any { it.contains("hit-registration") })
+        assertTrue(report.limitations.any { it.contains("shot registered") })
     }
 
     @Test fun invalidOrUnsuccessfulFrameTimingIsNotUsed() {
