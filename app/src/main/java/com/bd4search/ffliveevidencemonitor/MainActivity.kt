@@ -134,6 +134,10 @@ class MainActivity : Activity() {
             text = "Compare saved profiles"
             setOnClickListener { chooseProfilesForComparison() }
         }, matchWrap().apply { topMargin = 8 })
+        root.addView(Button(this).apply {
+            text = "Open Expert AI Coach"
+            setOnClickListener { showExpertCoachWorkspace() }
+        }, matchWrap().apply { topMargin = 12 })
 
         root.addView(sectionTitle("SESSION").apply { setPadding(2, 18, 2, 8) }, matchWrap())
         sessionStatus = infoCard("No active session")
@@ -207,6 +211,109 @@ class MainActivity : Activity() {
         }, matchWrap())
         scroll.addView(root)
         setContentView(scroll)
+    }
+
+    /**
+     * Coach workspace preview. Automatic gameplay vision is not enabled in this build.
+     * Never present user-entered observations as machine-detected facts.
+     */
+    private fun showExpertCoachWorkspace() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 8, 12, 8)
+        }
+        form.addView(TextView(this).apply {
+            text = "Ask about your gameplay. This preview reasons from your description and saved settings context. Automatic bullet, target and hitbox detection is not enabled yet."
+            textSize = 14f
+        }, matchWrap())
+        val question = android.widget.EditText(this).apply {
+            hint = "Example: Why does my aim go above the target with this gun?"
+            minLines = 3
+            setSingleLine(false)
+        }
+        form.addView(question, matchWrap())
+        form.addView(TextView(this).apply {
+            text = "What are you observing?"
+            setPadding(0, 12, 0, 4)
+        }, matchWrap())
+        val choices = listOf(
+            "Aim goes above target" to CoachObservation.AIM_OVERSHOOTS_REPORTED,
+            "Aim stays below target" to CoachObservation.AIM_STAYS_LOW_REPORTED,
+            "Performance feels unstable" to CoachObservation.PERFORMANCE_FEELS_UNSTABLE,
+            "Not sure / other" to CoachObservation.NO_SPECIFIC_ISSUE
+        )
+        val selector = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                choices.map { it.first }
+            )
+        }
+        form.addView(selector, matchWrap())
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Expert Coach • Preview")
+            .setView(ScrollView(this).apply { addView(form) })
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Analyze", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val prompt = question.text.toString().trim()
+                if (prompt.isBlank()) {
+                    question.error = "Describe what happened first"
+                    return@setOnClickListener
+                }
+                val observation = choices[selector.selectedItemPosition].second
+                val evidence = if (observation != CoachObservation.NO_SPECIFIC_ISSUE) {
+                    listOf(CoachEvidence(
+                        evidenceId = "user-note-" + java.util.UUID.randomUUID().toString(),
+                        kind = CoachEvidenceKind.USER_NOTE,
+                        summary = prompt,
+                        status = EvidenceStatus.OK
+                    ))
+                } else emptyList()
+                val profile = FreeFireSettingsProfileStore(evidenceDatabase).all()
+                    .firstOrNull { it.deviceModel == collectDeviceProfile().model }
+                val report = EvidenceGroundedCoach.analyze(
+                    CoachInput(
+                        observation = observation,
+                        evidence = evidence,
+                        deviceModel = collectDeviceProfile().model,
+                        gameEdition = profile?.edition,
+                        gameVersion = profile?.gameVersion
+                    )
+                )
+                val response = buildString {
+                    appendLine(report.summary)
+                    appendLine()
+                    report.recommendations.forEach { recommendation ->
+                        appendLine(recommendation.title)
+                        appendLine(recommendation.explanation)
+                        appendLine("Suggested test: " + recommendation.reversibleAction)
+                        appendLine("Confidence: " + recommendation.confidence)
+                        appendLine("Evidence: " + recommendation.evidenceIds.joinToString())
+                        appendLine()
+                    }
+                    if (report.recommendations.isEmpty()) {
+                        appendLine("I cannot identify the cause from this description alone.")
+                        appendLine("Capture a consented session and collect more specific evidence before drawing a conclusion.")
+                    }
+                    appendLine("Not measured: bullet trajectory, opponent hitbox, aim-assist and server hit registration.")
+                    if (report.limitations.isNotEmpty()) {
+                        appendLine()
+                        appendLine("Limitations:")
+                        report.limitations.forEach { appendLine("• " + it) }
+                    }
+                }
+                dialog.dismiss()
+                AlertDialog.Builder(this)
+                    .setTitle("Coach analysis • " + report.status)
+                    .setMessage(response)
+                    .setPositiveButton("Close", null)
+                    .show()
+            }
+        }
+        dialog.show()
     }
 
     private fun collectDeviceProfile(): DeviceProfile {
