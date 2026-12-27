@@ -191,7 +191,7 @@ class MainActivity : Activity() {
         }
         root.addView(checkpointButton, matchWrap().apply { topMargin = 8 })
         val exportButton = Button(this).apply {
-            text = "Export evidence JSON"
+            text = "Export evidence metadata (JSON)"
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -202,6 +202,12 @@ class MainActivity : Activity() {
             }
         }
         root.addView(exportButton, matchWrap().apply { topMargin = 8 })
+        root.addView(TextView(this).apply {
+            text = "JSON contains session and evidence metadata, not the JPEG image bytes. To export actual captured frames, open Session history → select a session → Export session bundle (ZIP)."
+            textSize = 12f
+            setTextColor(0xFF65748A.toInt())
+            setPadding(2, 6, 2, 0)
+        }, matchWrap())
         val historyButton = Button(this).apply {
             text = "Session history & timeline"
             setOnClickListener { showSessionHistory() }
