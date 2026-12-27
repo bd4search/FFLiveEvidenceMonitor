@@ -69,9 +69,19 @@ class MainActivity : Activity() {
             evidenceStore = retained.evidenceStore
         } else {
             evidenceDatabase = EvidenceDatabase(applicationContext)
+            // A process restart cannot safely resume a monotonic session clock.
+            // Recover persisted ACTIVE rows before presenting a fresh IDLE session.
+            val recoveredSessions = evidenceDatabase.recoverActiveSessions(System.currentTimeMillis())
             evidenceStore = EvidenceSessionStore(evidenceDatabase)
             sessionClock = SessionClock()
             frameTimingTracker = FrameTimingTracker()
+            if (recoveredSessions > 0) {
+                Toast.makeText(
+                    this,
+                    "$recoveredSessions interrupted session(s) marked incomplete",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
         renderDashboard()
         if (sessionClock.isRunning) {
