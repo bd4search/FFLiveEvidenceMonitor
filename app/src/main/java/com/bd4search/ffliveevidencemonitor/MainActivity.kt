@@ -25,6 +25,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
@@ -37,7 +38,7 @@ private data class SessionRuntime(
     val evidenceStore: EvidenceSessionStore
 )
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var sessionClock: SessionClock
     private lateinit var frameTimingTracker: FrameTimingTracker
     private val frameCallback: Choreographer.FrameCallback =
