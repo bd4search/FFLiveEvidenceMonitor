@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val retained = lastNonConfigurationInstance as? SessionRuntime
+        val retained = lastCustomNonConfigurationInstance as? SessionRuntime
         if (retained != null) {
             sessionClock = retained.sessionClock
             frameTimingTracker = retained.frameTimingTracker
@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onRetainNonConfigurationInstance(): Any =
+    override fun onRetainCustomNonConfigurationInstance(): Any =
         SessionRuntime(sessionClock, frameTimingTracker, evidenceDatabase, evidenceStore)
 
     override fun onDestroy() {
