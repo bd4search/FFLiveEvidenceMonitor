@@ -1,0 +1,1 @@
+feat: add evidence-grounded coach domain contracts
