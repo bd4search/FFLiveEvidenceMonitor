@@ -1,9 +1,20 @@
-# AI Esports Coach
+# AI4FFbd — AI Game Coach
+
+**Your Personal AI Game Coach**
 
 A local-first, read-only Android coaching companion for Free Fire and Free Fire MAX. The project is being rebuilt in this existing repository using Kotlin and Jetpack Compose.
 
+## Brand identity
+- App name: **AI4FFbd**
+- Product identity: **AI Game Coach**
+- Tagline: **Your Personal AI Game Coach**
+- Visual direction: dark graphite, metallic white, electric cyan and signal orange.
+
 ## Current rebuild status
 - [x] Existing repository and application ID retained.
+- [x] Android launcher label set to AI4FFbd.
+- [x] Original vector launcher icon added, inspired by the approved orange/cyan gaming identity.
+- [x] Tagline resource added for app surfaces.
 - [x] Jetpack Compose compiler plugin and Compose UI/Material 3 dependencies enabled.
 - [x] Technical architecture blueprint added at docs/AI_ESPORTS_COACH_BLUEPRINT.md.
 - [x] Typed coach observation, evidence reference and finding contracts added.
