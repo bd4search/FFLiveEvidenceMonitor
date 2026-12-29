@@ -24,9 +24,10 @@ A local-first Free Fire / Free Fire MAX read-only coach. No game-process access,
 
 ## Stage C — HUD and settings scanner
 - [x] Existing user-entered settings profiles with game edition/version and UI-reported ranges.
-- [ ] Add user-selected screenshot import.
-- [ ] Add OCR candidate extraction and correction/review UI.
-- [ ] Save only user-confirmed values with source, timestamp and confidence.
+- [x] Add user-selected screenshot import through Android's system photo picker.
+- [x] Add bundled on-device OCR and conservative sensitivity-label/value candidate extraction.
+- [x] Show OCR candidates and recognized text in a review dialog; all candidates are explicitly marked review-required.
+- [ ] Add editable correction controls and save only user-confirmed values with source, timestamp and confidence.
 - [ ] Do not infer undocumented sensitivity scales.
 
 ## Stage D — Evidence review and computer vision
