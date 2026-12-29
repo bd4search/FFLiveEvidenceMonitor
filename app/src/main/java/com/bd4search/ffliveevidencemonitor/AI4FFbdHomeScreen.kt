@@ -49,6 +49,7 @@ fun AI4FFbdHomeScreen(
     onCheckpoint: () -> Unit,
     onProfiles: () -> Unit,
     onCreateProfile: () -> Unit,
+    onScanScreenshots: () -> Unit,
     onImportProfile: () -> Unit,
     onCompareProfiles: () -> Unit,
     onCoach: () -> Unit,
@@ -115,6 +116,7 @@ fun AI4FFbdHomeScreen(
                 Text("PERSONAL COACH TOOLS", color = CoachCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 ActionCard("AI Coach", "Ask questions and get cautious, evidence-grounded guidance.", onCoach)
                 ActionCard("HUD & sensitivity profiles", "Create, import, view and compare values you provide.", onCreateProfile)
+                ActionCard("Scan sensitivity screenshot", "Extract OCR candidates on-device; review before using them.", onScanScreenshots)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onProfiles, modifier = Modifier.weight(1f)) { Text("Saved profiles") }
                     OutlinedButton(onClick = onImportProfile, modifier = Modifier.weight(1f)) { Text("Import JSON") }
