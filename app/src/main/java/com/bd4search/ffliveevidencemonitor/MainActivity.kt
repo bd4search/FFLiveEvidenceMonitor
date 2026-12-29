@@ -26,6 +26,10 @@ import java.util.zip.ZipOutputStream
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
@@ -39,6 +43,10 @@ private data class SessionRuntime(
 )
 
 class MainActivity : ComponentActivity() {
+    private val hudScreenshotPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scanSensitivityScreenshot(uri)
+    }
+
     private lateinit var sessionClock: SessionClock
     private lateinit var frameTimingTracker: FrameTimingTracker
     private val frameCallback: Choreographer.FrameCallback =
@@ -246,6 +254,7 @@ class MainActivity : ComponentActivity() {
                 onCheckpoint = { evidenceStore.addCheckpoint(System.currentTimeMillis(), SystemClock.elapsedRealtime()); updateEvidenceStatus(); refreshCoachUi() },
                 onProfiles = { showSettingsProfileList() },
                 onCreateProfile = { showSettingsProfileEditor() },
+                onScanScreenshots = { hudScreenshotPicker.launch("image/*") },
                 onImportProfile = { openSettingsProfileImport() },
                 onCompareProfiles = { chooseProfilesForComparison() },
                 onCoach = { showExpertCoachWorkspace() },
@@ -256,6 +265,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun scanSensitivityScreenshot(uri: android.net.Uri) {
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            val image = InputImage.fromFilePath(this, uri)
+            Toast.makeText(this, "Reading screenshot on this device…", Toast.LENGTH_SHORT).show()
+            recognizer.process(image)
+                .addOnSuccessListener { result ->
+                    val candidates = SensitivityOcrParser.parse(result.text)
+                    val summary = if (candidates.isEmpty()) {
+                        "No supported sensitivity labels were matched. Enter values manually if needed.\n\nRecognized text:\n" + result.text.take(1800)
+                    } else {
+                        candidates.joinToString("\n") { it.key + ": " + it.value + "  • review required" } +
+                            "\n\nThese are OCR candidates, not verified settings. Check each value against the original game screen before saving."
+                    }
+                    AlertDialog.Builder(this).setTitle("Sensitivity scan — review")
+                        .setMessage(summary).setPositiveButton("OK", null).show()
+                }
+                .addOnFailureListener { error ->
+                    Toast.makeText(this, "Screenshot OCR failed: " + (error.localizedMessage ?: "unknown error"), Toast.LENGTH_LONG).show()
+                }
+                .addOnCompleteListener { recognizer.close() }
+        } catch (error: Exception) {
+            recognizer.close()
+            Toast.makeText(this, "Unable to read selected image: " + (error.localizedMessage ?: "invalid image"), Toast.LENGTH_LONG).show()
+        }
+    }
     private var uiRevision by mutableIntStateOf(0)
 
     private fun refreshCoachUi() {
