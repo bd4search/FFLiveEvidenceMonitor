@@ -25,6 +25,10 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private data class SessionRuntime(
     val sessionClock: SessionClock,
@@ -226,7 +230,35 @@ class MainActivity : Activity() {
             setPadding(2, 20, 2, 0)
         }, matchWrap())
         scroll.addView(root)
-        setContentView(scroll)
+        // Keep the legacy controls initialized for the existing session/evidence workflows.
+        // The user-facing presentation is now the Compose AI4FFbd coach UI.
+        setContent {
+            AI4FFbdHomeScreen(
+                sessionActive = sessionClock.isRunning,
+                evidenceCount = evidenceStore.recordCount,
+                deviceLabel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+                captureStatus = screenCaptureStatus.text.toString(),
+                revision = uiRevision,
+                onToggleSession = { toggleSession(); refreshCoachUi() },
+                onStartCapture = { requestScreenCaptureConsent() },
+                onCaptureDiagnostics = { capturePerformanceSnapshot(); refreshCoachUi() },
+                onCheckpoint = { evidenceStore.addCheckpoint(System.currentTimeMillis(), SystemClock.elapsedRealtime()); updateEvidenceStatus(); refreshCoachUi() },
+                onProfiles = { showSettingsProfileList() },
+                onCreateProfile = { showSettingsProfileEditor() },
+                onImportProfile = { openSettingsProfileImport() },
+                onCompareProfiles = { chooseProfilesForComparison() },
+                onCoach = { showExpertCoachWorkspace() },
+                onHistory = { showSessionHistory() },
+                onCompareSessions = { showSessionComparison() },
+                onUpdates = { checkForUpdates() }
+            )
+        }
+    }
+
+    private var uiRevision by mutableIntStateOf(0)
+
+    private fun refreshCoachUi() {
+        uiRevision++
     }
 
     /**
@@ -441,8 +473,10 @@ class MainActivity : Activity() {
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
             else startService(serviceIntent)
             screenCaptureStatus.text = "Screen capture permission approved. The foreground notification provides a Stop control. Samples are stored locally."
+            refreshCoachUi()
         } catch (error: Exception) {
             screenCaptureStatus.text = "Unable to start screen capture: ${error.javaClass.simpleName}"
+            refreshCoachUi()
             Toast.makeText(this, "Screen capture could not start", Toast.LENGTH_LONG).show()
         }
     }
