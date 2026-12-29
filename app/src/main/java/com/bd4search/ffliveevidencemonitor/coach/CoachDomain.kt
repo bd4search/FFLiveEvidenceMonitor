@@ -4,26 +4,22 @@ enum class ObservationOrigin { USER_CAPTURE, USER_NOTE, APP_DERIVED }
 enum class ObservationKind { VISUAL_EVENT, HUD_TEXT, SESSION_CONTEXT, PERFORMANCE_SIGNAL }
 
 data class EvidenceReference(
-    val id: String,
+    val evidenceId: String,
     val origin: ObservationOrigin,
     val description: String
 )
 
-data class CoachObservation(
-    val id: String,
-    val kind: ObservationKind,
-    val value: String,
-    val confidence: Double,
-    val evidenceId: String
-)
-
-enum class CoachDecisionState { SUPPORTED, ABSTAINED, INVALID }
-
 data class CoachFinding(
-    val title: String,
+    val findingId: String,
+    val hypothesis: String,
     val explanation: String,
-    val recommendation: String
+    val limitation: String,
+    val evidenceIds: List<String>,
+    val confidence: Float?,
+    val suggestedExperiment: String
 )
+
+enum class CoachDecisionState { FINDING, ABSTAINED, INVALID }
 
 data class CoachDecision(
     val state: CoachDecisionState,
@@ -33,29 +29,31 @@ data class CoachDecision(
 
 object CoachDecisionGate {
     fun evaluate(
-        confidence: Double,
-        threshold: Double,
-        evidenceIds: Set<String>,
-        requiredEvidenceIds: Set<String>,
-        finding: CoachFinding?
+        finding: CoachFinding,
+        availableEvidenceIds: Set<String>,
+        minimumConfidence: Float
     ): CoachDecision {
-        if (!confidence.isFinite() || confidence !in 0.0..1.0 ||
-            !threshold.isFinite() || threshold !in 0.0..1.0
+        val confidence = finding.confidence
+        if (!minimumConfidence.isFinite() || minimumConfidence !in 0f..1f ||
+            confidence == null || !confidence.isFinite() || confidence !in 0f..1f
         ) {
             return CoachDecision(CoachDecisionState.INVALID, reason = "Confidence and threshold must be finite values between 0 and 1.")
         }
-        if (requiredEvidenceIds.isEmpty()) {
+        if (finding.evidenceIds.isEmpty()) {
             return CoachDecision(CoachDecisionState.ABSTAINED, reason = "No supporting evidence was provided.")
         }
-        if (!evidenceIds.containsAll(requiredEvidenceIds)) {
-            return CoachDecision(CoachDecisionState.INVALID, reason = "One or more evidence references are missing.")
+        if (!availableEvidenceIds.containsAll(finding.evidenceIds)) {
+            return CoachDecision(CoachDecisionState.INVALID, reason = "One or more evidence references are unknown.")
         }
-        if (confidence < threshold) {
+        if (confidence < minimumConfidence) {
             return CoachDecision(CoachDecisionState.ABSTAINED, reason = "Evidence confidence is below the decision threshold.")
         }
-        if (finding == null || finding.title.isBlank() || finding.explanation.isBlank() || finding.recommendation.isBlank()) {
-            return CoachDecision(CoachDecisionState.INVALID, reason = "A complete finding is required.")
+        if (finding.findingId.isBlank() || finding.hypothesis.isBlank() ||
+            finding.explanation.isBlank() || finding.limitation.isBlank() ||
+            finding.suggestedExperiment.isBlank()
+        ) {
+            return CoachDecision(CoachDecisionState.INVALID, reason = "Finding fields must not be blank.")
         }
-        return CoachDecision(CoachDecisionState.SUPPORTED, finding = finding)
+        return CoachDecision(CoachDecisionState.FINDING, finding = finding)
     }
 }
