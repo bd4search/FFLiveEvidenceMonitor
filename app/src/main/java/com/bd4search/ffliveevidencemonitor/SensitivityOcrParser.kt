@@ -26,7 +26,9 @@ object SensitivityOcrParser {
     fun parse(text: String): List<OcrSettingCandidate> {
         val results = linkedMapOf<String, OcrSettingCandidate>()
         text.lineSequence().forEach { raw ->
-            val line = raw.trim().replace('O', '0').replace('o', '0').replace('I', '1').replace('l', '1')
+            // Match labels against the untouched OCR line: replacing 'l' globally
+            // corrupts words such as 'General' and 'Free Look'.
+            val line = raw.trim()
             val match = labels.firstOrNull { (_, regex) -> regex.containsMatchIn(line) } ?: return@forEach
             val number = Regex("(?<![A-Za-z])([0-9]{1,3})(?![A-Za-z])")
                 .findAll(line).mapNotNull { it.groupValues[1].toIntOrNull() }.lastOrNull()
