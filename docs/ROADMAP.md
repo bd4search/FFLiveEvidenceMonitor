@@ -1,4 +1,4 @@
-# AI Esports Coach — Implementation Roadmap
+# AI4FFbd — AI Game Coach Implementation Roadmap
 
 ## Product scope
 A local-first Free Fire / Free Fire MAX read-only coach. No game-process access, private game-file access, input injection, macros, gameplay automation, anti-cheat bypass or server-side hit claims. No universal sensitivity scale or guaranteed headshot rate.
@@ -9,9 +9,11 @@ A local-first Free Fire / Free Fire MAX read-only coach. No game-process access,
 - [x] Add AI Esports Coach technical blueprint.
 - [x] Add typed coach observation/finding/evidence contracts.
 - [x] Add evidence/confidence decision-gate unit tests.
-- [ ] Replace legacy Android Views dashboard with Compose navigation and screens.
+- [x] Replace the primary legacy Views dashboard with a branded Compose coach dashboard.
+- [ ] Migrate secondary workflows and add Compose navigation.
 - [ ] Introduce explicit UI state, ViewModels and lifecycle-aware state collection.
-- [ ] Update app branding and user-facing copy to AI Esports Coach.
+- [x] Set Android app label and launcher icon to AI4FFbd.
+- [x] Set tagline to Your Personal AI Game Coach.
 
 ## Stage B — Capture and evidence integrity
 - [x] Existing user-consented MediaProjection capture and visible foreground notification.
