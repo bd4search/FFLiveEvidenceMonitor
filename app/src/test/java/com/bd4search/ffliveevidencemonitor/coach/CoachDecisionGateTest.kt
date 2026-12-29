@@ -1,38 +1,51 @@
 package com.bd4search.ffliveevidencemonitor.coach
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class CoachDecisionGateTest {
-    private val finding = CoachFinding("Review", "A visible pattern was observed.", "Try one controlled practice change.")
+    private fun finding(
+        evidenceIds: List<String> = listOf("frame-1"),
+        confidence: Float? = 0.9f
+    ) = CoachFinding(
+        findingId = "finding-1",
+        hypothesis = "Possible over-drag pattern",
+        explanation = "Repeated visible crosshair positions were above the reviewed target region.",
+        limitation = "Screen frames do not reveal raw touch movement or server hit registration.",
+        evidenceIds = evidenceIds,
+        confidence = confidence,
+        suggestedExperiment = "In a later practice session, test one small user-selected sensitivity change."
+    )
 
-    @Test fun acceptsFindingWithKnownEvidence() {
-        val result = CoachDecisionGate.evaluate(0.9, 0.7, setOf("e1"), setOf("e1"), finding)
-        assertEquals(CoachDecisionState.SUPPORTED, result.state)
+    @Test fun acceptsKnownEvidenceAboveThreshold() {
+        val result = CoachDecisionGate.evaluate(finding(), setOf("frame-1"), 0.7f)
+        assertEquals(CoachDecisionState.FINDING, result.state)
+        assertNotNull(result.finding)
     }
 
     @Test fun abstainsWithoutEvidence() {
-        val result = CoachDecisionGate.evaluate(0.9, 0.7, emptySet(), emptySet(), finding)
+        val result = CoachDecisionGate.evaluate(finding(evidenceIds = emptyList()), emptySet(), 0.7f)
         assertEquals(CoachDecisionState.ABSTAINED, result.state)
     }
 
     @Test fun rejectsUnknownEvidence() {
-        val result = CoachDecisionGate.evaluate(0.9, 0.7, setOf("e2"), setOf("e1"), finding)
+        val result = CoachDecisionGate.evaluate(finding(), setOf("different-frame"), 0.7f)
         assertEquals(CoachDecisionState.INVALID, result.state)
     }
 
-    @Test fun abstainsBelowThreshold() {
-        val result = CoachDecisionGate.evaluate(0.4, 0.7, setOf("e1"), setOf("e1"), finding)
+    @Test fun abstainsBelowConfidenceThreshold() {
+        val result = CoachDecisionGate.evaluate(finding(confidence = 0.4f), setOf("frame-1"), 0.7f)
         assertEquals(CoachDecisionState.ABSTAINED, result.state)
     }
 
-    @Test fun rejectsNanConfidence() {
-        val result = CoachDecisionGate.evaluate(Double.NaN, 0.7, setOf("e1"), setOf("e1"), finding)
+    @Test fun rejectsNaNConfidence() {
+        val result = CoachDecisionGate.evaluate(finding(confidence = Float.NaN), setOf("frame-1"), 0.7f)
         assertEquals(CoachDecisionState.INVALID, result.state)
     }
 
     @Test fun rejectsInvalidThreshold() {
-        val result = CoachDecisionGate.evaluate(0.9, 1.5, setOf("e1"), setOf("e1"), finding)
+        val result = CoachDecisionGate.evaluate(finding(), setOf("frame-1"), Float.NaN)
         assertEquals(CoachDecisionState.INVALID, result.state)
     }
 }
