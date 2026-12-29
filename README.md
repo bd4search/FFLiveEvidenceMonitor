@@ -20,7 +20,8 @@ A local-first, read-only Android coaching companion for Free Fire and Free Fire 
 - [x] Typed coach observation, evidence reference and finding contracts added.
 - [x] Coach decision gate unit tests added for evidence traceability, confidence and abstention.
 - [x] Existing consented MediaProjection capture and local SQLite evidence store retained for staged migration.
-- [ ] Compose navigation and full screen migration.
+- [x] Branded Jetpack Compose coach dashboard replaces the legacy Views dashboard.
+- [ ] Compose navigation and remaining secondary screens migration.
 - [ ] Frame integrity hashes and robust evidence export validation.
 - [ ] HUD/settings screenshot OCR and user-review flow.
 - [ ] Frame annotation studio and labelled dataset.
@@ -28,7 +29,7 @@ A local-first, read-only Android coaching companion for Free Fire and Free Fire 
 - [ ] Evidence-grounded diagnostic engine, persistent chat and personal learning.
 - [ ] Physical-device and global Android/OEM compatibility validation.
 
-Compose dependencies being present does not mean the current app UI has already been migrated; MainActivity still uses legacy Android Views at this stage.
+The primary dashboard is now rendered with Jetpack Compose. Existing profile editors, history/export dialogs and some secondary workflows still use legacy Android Views during the staged migration.
 
 ## Reliability and safety
 The coach must distinguish observed facts, user reports, inferred hypotheses and unknowns. A visible damage colour or target-region estimate is not authoritative proof of a registered headshot. Screen pixels cannot reveal server-side hit registration, hidden hitboxes or the game's internal aim-assist state.
