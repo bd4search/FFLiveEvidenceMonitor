@@ -25,7 +25,8 @@ data class AdaptiveRuntimePlan(
     val maxQueuedFrames: Int,
     val maxConcurrentAnalysisTasks: Int,
     val allowOnDeviceVision: Boolean,
-    val explanation: String
+    val explanation: String,
+    val allowCaptureSampling: Boolean = true
 )
 
 /**
@@ -73,7 +74,8 @@ object AdaptiveRuntimePlanner {
 
         return if (severeThermal) base.copy(
             allowOnDeviceVision = false,
-            explanation = "Vision analysis paused by severe thermal status; resume only after conditions improve."
+            allowCaptureSampling = false,
+            explanation = "Capture persistence and vision analysis paused by severe thermal status; resume only after conditions improve."
         ) else base
     }
 }
