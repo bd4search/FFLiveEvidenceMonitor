@@ -8,7 +8,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.bd4search.ffliveevidencemonitor"
-        minSdk = 21
+        minSdk = 23
         targetSdk = 35
         versionCode = providers.gradleProperty("APP_VERSION_CODE").orElse(providers.environmentVariable("APP_VERSION_CODE")).getOrElse("1").toInt()
         versionName = providers.gradleProperty("APP_VERSION_NAME").orElse(providers.environmentVariable("APP_VERSION_NAME")).getOrElse("0.1.0")
