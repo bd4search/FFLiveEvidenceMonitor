@@ -27,7 +27,6 @@ fun AI4FFbdAssistantScreen(
     var messages by remember {
         mutableStateOf(listOf(AssistantMessage("আমি AI4FFbd। আপনার অনুমোদিত evidence ও app-এর তথ্য বুঝে সাহায্য করব। কী জানতে চান?", false)))
     }
-    var showTrainInfo by remember { mutableStateOf(false) }
     val navy = Color(0xFF07131D)
     val panel = Color(0xFF102332)
     val cyan = Color(0xFF00D8F5)
@@ -49,7 +48,7 @@ fun AI4FFbdAssistantScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("একটি AI, সহজ অভিজ্ঞতা", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text("আপনার অনুমতি অনুযায়ী local evidence বিশ্লেষণ, settings বোঝা ও report তৈরি করতে সাহায্য করব।", color = Color(0xFFB6C7D2), fontSize = 13.sp)
-                        Button(onClick = { showTrainInfo = true; onTrain() }, modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onTrain, modifier = Modifier.fillMaxWidth()) {
                             Text("Train AI")
                         }
                     }
