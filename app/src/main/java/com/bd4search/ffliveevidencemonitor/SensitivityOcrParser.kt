@@ -16,7 +16,7 @@ enum class CandidateConfidence { HIGH, REVIEW_REQUIRED }
 
 object SensitivityOcrParser {
     private val labels = listOf(
-        "general" to Regex("\\b general \\b".replace(" ", ""), RegexOption.IGNORE_CASE),
+        "general" to Regex("\\bgeneral\\b", RegexOption.IGNORE_CASE),
         "red_dot" to Regex("\\bred\\s*dot\\b", RegexOption.IGNORE_CASE),
         "2x_scope" to Regex("\\b2\\s*x\\s*scope\\b", RegexOption.IGNORE_CASE),
         "4x_scope" to Regex("\\b4\\s*x\\s*scope\\b", RegexOption.IGNORE_CASE),
