@@ -53,6 +53,7 @@ class AdaptiveRuntimePlannerTest {
         )
         assertEquals(RuntimeTier.CONSERVATIVE, plan.tier)
         assertFalse(plan.allowOnDeviceVision)
+        assertFalse(plan.allowCaptureSampling)
     }
 
     @Test
