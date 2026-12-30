@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
     private val hudScreenshotPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scanSensitivityScreenshot(uri)
     }
+    private val hudAnnotationPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) openHudAnnotation(uri)
+    }
 
     private lateinit var sessionClock: SessionClock
     private lateinit var frameTimingTracker: FrameTimingTracker
@@ -255,6 +258,7 @@ class MainActivity : ComponentActivity() {
                 onProfiles = { showSettingsProfileList() },
                 onCreateProfile = { showSettingsProfileEditor() },
                 onScanScreenshots = { hudScreenshotPicker.launch("image/*") },
+                onAnnotateHud = { hudAnnotationPicker.launch("image/*") },
                 onImportProfile = { openSettingsProfileImport() },
                 onCompareProfiles = { chooseProfilesForComparison() },
                 onCoach = { showExpertCoachWorkspace() },
@@ -263,6 +267,82 @@ class MainActivity : ComponentActivity() {
                 onUpdates = { checkForUpdates() }
             )
         }
+    }
+
+    private fun openHudAnnotation(uri: android.net.Uri) {
+        val bitmap = try {
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                ?: throw IllegalArgumentException("Unable to open screenshot")
+        } catch (error: Exception) {
+            Toast.makeText(this, "Could not open HUD screenshot: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (bitmap == null) {
+            Toast.makeText(this, "Unsupported or invalid screenshot", Toast.LENGTH_LONG).show()
+            return
+        }
+        val digest = try {
+            java.security.MessageDigest.getInstance("SHA-256").digest(
+                contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalArgumentException("Unable to fingerprint screenshot")
+            ).joinToString("") { "%02x".format(it) }
+        } catch (error: Exception) {
+            bitmap.recycle()
+            Toast.makeText(this, "Screenshot fingerprint failed", Toast.LENGTH_LONG).show()
+            return
+        }
+        val annotationView = HudAnnotationView(this, bitmap)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 8, 16, 8)
+            addView(annotationView, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.48f).toInt()
+            ))
+            addView(TextView(this@MainActivity).apply {
+                text = "Drag across the visible Fire Button to mark its bounding box. This records screen geometry only; it does not read or control game touches."
+                textSize = 13f
+                setPadding(0, 10, 0, 4)
+            })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("HUD Fire Button annotation")
+            .setView(content)
+            .setNegativeButton("Cancel") { _, _ -> bitmap.recycle() }
+            .setNeutralButton("Clear", null)
+            .setPositiveButton("Save annotation", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { annotationView.clearSelection() }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val rect = annotationView.normalizedSelection()
+                if (rect == null) {
+                    Toast.makeText(this, "Draw a Fire Button region before saving", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val json = org.json.JSONObject().apply {
+                    put("schema_version", 1)
+                    put("kind", "user_annotated_fire_button_bounds")
+                    put("source_sha256", digest)
+                    put("image_width_px", bitmap.width)
+                    put("image_height_px", bitmap.height)
+                    put("left", rect.left)
+                    put("top", rect.top)
+                    put("right", rect.right)
+                    put("bottom", rect.bottom)
+                    put("saved_at_utc_ms", System.currentTimeMillis())
+                    put("review_required", true)
+                }
+                getSharedPreferences("ai4ffbd_hud_annotations", Context.MODE_PRIVATE)
+                    .edit().putString("latest_fire_button_annotation", json.toString()).apply()
+                Toast.makeText(this, "HUD annotation saved locally", Toast.LENGTH_LONG).show()
+                bitmap.recycle()
+                dialog.dismiss()
+            }
+        }
+        dialog.setOnDismissListener {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+        dialog.show()
     }
 
     private fun scanSensitivityScreenshot(uri: android.net.Uri) {
