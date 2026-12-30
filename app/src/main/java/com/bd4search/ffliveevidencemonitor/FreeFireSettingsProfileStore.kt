@@ -32,7 +32,9 @@ class FreeFireSettingsProfileStore(
             put("settings_json", JSONArray().apply {
                 profile.settings.forEach { setting ->
                     put(JSONObject().put("key", setting.key).put("value", setting.value)
-                        .put("minimum", setting.minimum).put("maximum", setting.maximum))
+                        .put("minimum", setting.minimum).put("maximum", setting.maximum)
+                        .put("source_line", setting.sourceLine ?: JSONObject.NULL)
+                        .put("ocr_confidence", setting.ocrConfidence ?: JSONObject.NULL))
                 }
             }.toString())
             put("notes", profile.notes)
@@ -75,7 +77,9 @@ class FreeFireSettingsProfileStore(
             val parsed = (0 until settings.length()).map { index ->
                 val item = settings.getJSONObject(index)
                 NumericGameSetting(item.getString("key"), item.getInt("value"),
-                    item.getInt("minimum"), item.getInt("maximum"))
+                    item.getInt("minimum"), item.getInt("maximum"),
+                    if (item.isNull("source_line")) null else item.optString("source_line"),
+                    if (item.isNull("ocr_confidence")) null else item.optString("ocr_confidence"))
             }
             val refreshIndex = cursor.getColumnIndexOrThrow("refresh_rate_hz")
             FreeFireSettingsProfile(
@@ -185,7 +189,9 @@ class FreeFireSettingsProfileStore(
         put("settings", JSONArray().apply {
             profile.settings.forEach { item ->
                 put(JSONObject().put("key", item.key).put("value", item.value)
-                    .put("minimum", item.minimum).put("maximum", item.maximum))
+                    .put("minimum", item.minimum).put("maximum", item.maximum)
+                    .put("source_line", item.sourceLine ?: JSONObject.NULL)
+                    .put("ocr_confidence", item.ocrConfidence ?: JSONObject.NULL))
             }
         })
         put("notes", profile.notes ?: JSONObject.NULL)
