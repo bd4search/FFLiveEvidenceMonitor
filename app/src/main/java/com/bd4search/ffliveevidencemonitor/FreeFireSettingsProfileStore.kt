@@ -130,7 +130,7 @@ class FreeFireSettingsProfileStore(
         val snapshots = mutableListOf<String>()
         database.readableDatabase.query(
             "freefire_profile_history", arrayOf("profile_json"),
-            "profile_id = ?", arrayOf(profileId), null, null, "saved_at_utc_ms DESC, history_id DESC"
+            "profile_id = ?", arrayOf(profileId), null, null, "saved_at_utc_ms DESC, rowid DESC"
         ).use { cursor -> while (cursor.moveToNext()) snapshots += cursor.getString(0) }
         return snapshots
     }
