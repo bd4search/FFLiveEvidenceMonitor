@@ -26,8 +26,10 @@ A local-first Free Fire / Free Fire MAX read-only coach. No game-process access,
 - [x] Existing user-entered settings profiles with game edition/version and UI-reported ranges.
 - [x] Add user-selected screenshot import through Android's system photo picker.
 - [x] Add bundled on-device OCR and conservative sensitivity-label/value candidate extraction.
-- [x] Show OCR candidates and recognized text in a review dialog; all candidates are explicitly marked review-required.
-- [ ] Add editable correction controls and save only user-confirmed values with source, timestamp and confidence.
+- [x] Show OCR candidates and recognized text in a review dialog; candidates remain review-required until user confirmation.
+- [x] Add editable value and min/max range controls for every candidate.
+- [x] Save only user-confirmed candidates as a local SQLite settings profile with screenshot-review source and timestamp.
+- [ ] Add a screenshot provenance digest and persist per-field OCR confidence/source-line metadata.
 - [ ] Do not infer undocumented sensitivity scales.
 
 ## Stage D — Evidence review and computer vision
