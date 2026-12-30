@@ -23,7 +23,7 @@ class FreeFireSettingsProfileCodecTest {
         refreshRateHz = 120f,
         captureSource = SettingsCaptureSource.MANUAL_ENTRY,
         capturedAtUtcMs = 1_767_000_000_000,
-        settings = listOf(NumericGameSetting("general", 90, 0, 200)),
+        settings = listOf(NumericGameSetting("general", 90, 0, 200, "General 90", "REVIEW_REQUIRED")),
         notes = "export test"
     )
 
