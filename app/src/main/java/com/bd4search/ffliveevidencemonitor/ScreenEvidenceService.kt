@@ -42,6 +42,8 @@ class ScreenEvidenceService : Service() {
     private var savedBytes = 0L
     private var nextSampleAtMs = 0L
     private var stopping = false
+    private var runtimePlan: AdaptiveRuntimePlan? = null
+    private var lastPlanTier: RuntimeTier? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -113,19 +115,30 @@ class ScreenEvidenceService : Service() {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        val initialPlan = readRuntimePlan()
+        runtimePlan = initialPlan
+        lastPlanTier = initialPlan.tier
         val sourceWidth = metrics.widthPixels.coerceAtLeast(1)
         val sourceHeight = metrics.heightPixels.coerceAtLeast(1)
-        val scale = minOf(1f, MAX_DIMENSION.toFloat() / maxOf(sourceWidth, sourceHeight).toFloat())
+        val maxDimension = initialPlan.maxFrameDimensionPx.coerceIn(320, MAX_DIMENSION)
+        val scale = minOf(1f, maxDimension.toFloat() / maxOf(sourceWidth, sourceHeight).toFloat())
         val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
         val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
         val density = metrics.densityDpi.coerceAtLeast(1)
-        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        val readerCapacity = (initialPlan.maxQueuedFrames + 1).coerceIn(2, 4)
+        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, readerCapacity)
         imageReader?.setOnImageAvailableListener({ reader ->
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
             image.use {
                 val now = SystemClock.elapsedRealtime()
-                if (now < nextSampleAtMs || savedFrames >= MAX_FRAMES) return@use
-                nextSampleAtMs = now + SAMPLE_INTERVAL_MS
+                if (savedFrames >= MAX_FRAMES) return@use
+                // Refresh resource signals at the sampler boundary. Severe thermal
+                // pressure pauses frame persistence; the user can stop capture normally.
+                val currentPlan = readRuntimePlan()
+                runtimePlan = currentPlan
+                lastPlanTier = currentPlan.tier
+                if (!currentPlan.allowOnDeviceVision || now < nextSampleAtMs) return@use
+                nextSampleAtMs = now + currentPlan.minimumFrameIntervalMs.coerceIn(500L, 10_000L)
                 saveSample(it)
             }
         }, workerHandler)
@@ -136,6 +149,16 @@ class ScreenEvidenceService : Service() {
             imageReader!!.surface,
             null,
             workerHandler
+        )
+    }
+
+    private fun readRuntimePlan(): AdaptiveRuntimePlan = try {
+        DevicePerformanceReader(applicationContext).captureAdaptiveRuntime().plan
+    } catch (_: Exception) {
+        // Fail closed to the smallest bounded capture profile if OS diagnostics fail.
+        AdaptiveRuntimePlan(
+            RuntimeTier.CONSERVATIVE, 480, 1_500L, 1, 1, true,
+            "Resource diagnostics unavailable; using conservative capture limits."
         )
     }
 
@@ -265,7 +288,6 @@ class ScreenEvidenceService : Service() {
         const val EXTRA_SESSION_ID = "session_id"
         private const val CHANNEL_ID = "screen_evidence_capture"
         private const val NOTIFICATION_ID = 702
-        private const val SAMPLE_INTERVAL_MS = 1_000L
         private const val MAX_FRAMES = 120
         private const val MAX_DIMENSION = 1280
         private const val MAX_TOTAL_BYTES = 32L * 1024L * 1024L
