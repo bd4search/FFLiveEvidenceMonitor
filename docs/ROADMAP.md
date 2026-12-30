@@ -29,8 +29,10 @@ A local-first Free Fire / Free Fire MAX read-only coach. No game-process access,
 - [x] Show OCR candidates and recognized text in a review dialog; candidates remain review-required until user confirmation.
 - [x] Add editable value and min/max range controls for every candidate.
 - [x] Save only user-confirmed candidates as a local SQLite settings profile with screenshot-review source and timestamp.
-- [ ] Add a screenshot provenance digest and persist per-field OCR confidence/source-line metadata.
-- [ ] Do not infer undocumented sensitivity scales.
+- [x] Compute and store the selected screenshot SHA-256 digest in the reviewed profile notes.
+- [x] Persist each candidate's original OCR source line and review-required confidence marker through SQLite and profile JSON export/import.
+- [ ] Add a user-guided HUD annotation workflow for Fire Button center/size; do not claim automatic button detection without a validated detector.
+- [x] Do not infer undocumented sensitivity scales; all numeric ranges remain user-confirmed.
 
 ## Stage D — Evidence review and computer vision
 - [x] Existing visual evidence contract and abstention validation.
