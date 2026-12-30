@@ -138,7 +138,8 @@ class MainActivity : ComponentActivity() {
                         startActivity(AssistantOverlayPermission.settingsIntent(this))
                     }
                 },
-                onOpenEvidence = { showExpertCoachWorkspace() }
+                onOpenEvidence = { showExpertCoachWorkspace() },
+                onAsk = { question -> answerAssistantQuestion(question) }
             )
         }
         if (sessionClock.isRunning) {
@@ -152,6 +153,52 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         super.onDestroy()
+    }
+
+    /**
+     * Offline chat bridge. It interprets only explicit user-reported symptoms and
+     * routes them through the evidence-grounded coach; unknown questions abstain.
+     */
+    private fun answerAssistantQuestion(question: String): String {
+        val observation = CoachQuestionInterpreter.classify(question)
+        val evidence = if (observation != CoachObservation.NO_SPECIFIC_ISSUE) {
+            listOf(CoachEvidence(
+                evidenceId = "chat-note-" + java.util.UUID.randomUUID().toString(),
+                kind = CoachEvidenceKind.USER_NOTE,
+                summary = question,
+                status = EvidenceStatus.OK
+            ))
+        } else emptyList()
+        val device = collectDeviceProfile()
+        val profile = FreeFireSettingsProfileStore(evidenceDatabase).all()
+            .firstOrNull { it.deviceModel.equals(device.model, ignoreCase = true) }
+        val report = EvidenceGroundedCoach.analyze(
+            CoachInput(
+                observation = observation,
+                evidence = evidence,
+                deviceModel = device.model,
+                gameEdition = profile?.edition,
+                gameVersion = profile?.gameVersion
+            )
+        )
+        return buildString {
+            appendLine(report.summary)
+            report.recommendations.forEach { item ->
+                appendLine()
+                appendLine(item.title)
+                appendLine(item.explanation)
+                appendLine("পরীক্ষার প্রস্তাব: " + item.reversibleAction)
+                appendLine("Confidence: " + item.confidence)
+                appendLine("Evidence: user-reported chat note")
+            }
+            if (report.recommendations.isEmpty()) {
+                appendLine("এই প্রশ্নটি বর্তমান offline coach-এর পরিচিত symptom category-তে পড়েনি।")
+                appendLine("আরও নির্দিষ্টভাবে কী দেখেছেন তা লিখুন, অথবা Evidence & Reports workspace ব্যবহার করুন।")
+            }
+            appendLine()
+            appendLine("সীমাবদ্ধতা: এটি আপনার লেখা observation, game-এর সরাসরি measurement নয়।")
+            appendLine("Bullet trajectory, hitbox, aim-assist বা server hit registration মাপা হয়নি।")
+        }.trim()
     }
 
     private fun renderDashboard() {
