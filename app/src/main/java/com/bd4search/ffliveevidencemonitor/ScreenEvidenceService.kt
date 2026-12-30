@@ -43,7 +43,7 @@ class ScreenEvidenceService : Service() {
     private var nextSampleAtMs = 0L
     private var stopping = false
     private var runtimePlan: AdaptiveRuntimePlan? = null
-    private var lastPlanTier: RuntimeTier? = null
+    private var nextPlanRefreshAtMs = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -117,7 +117,7 @@ class ScreenEvidenceService : Service() {
         (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
         val initialPlan = readRuntimePlan()
         runtimePlan = initialPlan
-        lastPlanTier = initialPlan.tier
+        nextPlanRefreshAtMs = SystemClock.elapsedRealtime() + PLAN_REFRESH_INTERVAL_MS
         val sourceWidth = metrics.widthPixels.coerceAtLeast(1)
         val sourceHeight = metrics.heightPixels.coerceAtLeast(1)
         val maxDimension = initialPlan.maxFrameDimensionPx.coerceIn(320, MAX_DIMENSION)
@@ -134,9 +134,11 @@ class ScreenEvidenceService : Service() {
                 if (savedFrames >= MAX_FRAMES) return@use
                 // Refresh resource signals at the sampler boundary. Severe thermal
                 // pressure pauses frame persistence; the user can stop capture normally.
-                val currentPlan = readRuntimePlan()
-                runtimePlan = currentPlan
-                lastPlanTier = currentPlan.tier
+                if (now >= nextPlanRefreshAtMs) {
+                    runtimePlan = readRuntimePlan()
+                    nextPlanRefreshAtMs = now + PLAN_REFRESH_INTERVAL_MS
+                }
+                val currentPlan = runtimePlan ?: readRuntimePlan().also { runtimePlan = it }
                 if (!currentPlan.allowOnDeviceVision || now < nextSampleAtMs) return@use
                 nextSampleAtMs = now + currentPlan.minimumFrameIntervalMs.coerceIn(500L, 10_000L)
                 saveSample(it)
@@ -289,6 +291,7 @@ class ScreenEvidenceService : Service() {
         private const val CHANNEL_ID = "screen_evidence_capture"
         private const val NOTIFICATION_ID = 702
         private const val MAX_FRAMES = 120
+        private const val PLAN_REFRESH_INTERVAL_MS = 5_000L
         private const val MAX_DIMENSION = 1280
         private const val MAX_TOTAL_BYTES = 32L * 1024L * 1024L
         private const val JPEG_QUALITY = 75
