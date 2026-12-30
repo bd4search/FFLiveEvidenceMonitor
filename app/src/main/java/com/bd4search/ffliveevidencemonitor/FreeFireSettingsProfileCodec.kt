@@ -27,7 +27,9 @@ object FreeFireSettingsProfileCodec {
                 key = setting.getString("key"),
                 value = setting.getInt("value"),
                 minimum = setting.getInt("minimum"),
-                maximum = setting.getInt("maximum")
+                maximum = setting.getInt("maximum"),
+                sourceLine = setting.optNullableString("source_line"),
+                ocrConfidence = setting.optNullableString("ocr_confidence")
             )
         }
         val profile = FreeFireSettingsProfile(
@@ -67,7 +69,9 @@ object FreeFireSettingsProfileCodec {
             put("settings", JSONArray().apply {
                 profile.settings.forEach { value ->
                     put(JSONObject().put("key", value.key).put("value", value.value)
-                        .put("minimum", value.minimum).put("maximum", value.maximum))
+                        .put("minimum", value.minimum).put("maximum", value.maximum)
+                        .put("source_line", value.sourceLine ?: JSONObject.NULL)
+                        .put("ocr_confidence", value.ocrConfidence ?: JSONObject.NULL))
                 }
             })
             put("notes", profile.notes ?: JSONObject.NULL)
