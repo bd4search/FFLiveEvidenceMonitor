@@ -757,10 +757,10 @@ class MainActivity : ComponentActivity() {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
             else startService(serviceIntent)
-            screenCaptureStatus.text = "Screen capture permission approved. The foreground notification provides a Stop control. Samples are stored locally."
+            if (::screenCaptureStatus.isInitialized) screenCaptureStatus.text = "Screen capture permission approved. The foreground notification provides a Stop control. Samples are stored locally."
             refreshCoachUi()
         } catch (error: Exception) {
-            screenCaptureStatus.text = "Unable to start screen capture: ${error.javaClass.simpleName}"
+            if (::screenCaptureStatus.isInitialized) screenCaptureStatus.text = "Unable to start screen capture: ${error.javaClass.simpleName}"
             refreshCoachUi()
             Toast.makeText(this, "Screen capture could not start", Toast.LENGTH_LONG).show()
         }
@@ -770,10 +770,10 @@ class MainActivity : ComponentActivity() {
         val stopIntent = Intent(this, ScreenEvidenceService::class.java).setAction(ScreenEvidenceService.ACTION_STOP)
         try {
             startService(stopIntent)
-            screenCaptureStatus.text = "Screen capture stop requested. Saved samples remain in this session's private storage."
+            if (::screenCaptureStatus.isInitialized) screenCaptureStatus.text = "Screen capture stop requested. Saved samples remain in this session's private storage."
         } catch (_: Exception) {
             stopService(Intent(this, ScreenEvidenceService::class.java))
-            screenCaptureStatus.text = "Screen capture service stopped."
+            if (::screenCaptureStatus.isInitialized) screenCaptureStatus.text = "Screen capture service stopped."
         }
     }
 
