@@ -316,7 +316,7 @@ class MainActivity : ComponentActivity() {
                 this.hint = hint
                 setText(value)
                 textSize = 14f
-                singleLine = true
+                isSingleLine = true
             }
             form.addView(field, matchWrap())
             return field
