@@ -50,6 +50,7 @@ fun AI4FFbdHomeScreen(
     onProfiles: () -> Unit,
     onCreateProfile: () -> Unit,
     onScanScreenshots: () -> Unit,
+    onAnnotateHud: () -> Unit,
     onImportProfile: () -> Unit,
     onCompareProfiles: () -> Unit,
     onCoach: () -> Unit,
@@ -117,6 +118,7 @@ fun AI4FFbdHomeScreen(
                 ActionCard("AI Coach", "Ask questions and get cautious, evidence-grounded guidance.", onCoach)
                 ActionCard("HUD & sensitivity profiles", "Create, import, view and compare values you provide.", onCreateProfile)
                 ActionCard("Scan sensitivity screenshot", "Extract OCR candidates on-device; review before using them.", onScanScreenshots)
+                ActionCard("Annotate HUD screenshot", "Mark the visible Fire Button area yourself; save normalized geometry locally.", onAnnotateHud)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onProfiles, modifier = Modifier.weight(1f)) { Text("Saved profiles") }
                     OutlinedButton(onClick = onImportProfile, modifier = Modifier.weight(1f)) { Text("Import JSON") }
