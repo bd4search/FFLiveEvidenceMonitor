@@ -266,6 +266,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun scanSensitivityScreenshot(uri: android.net.Uri) {
+        val screenshotSha256 = runCatching {
+            java.security.MessageDigest.getInstance("SHA-256").digest(
+                contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to read selected screenshot")
+            ).joinToString("") { "%02x".format(it) }
+        }.getOrElse { error ->
+            Toast.makeText(this, "Unable to fingerprint screenshot: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+            return
+        }
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
             val image = InputImage.fromFilePath(this, uri)
@@ -278,7 +287,7 @@ class MainActivity : ComponentActivity() {
                             .setMessage("No supported sensitivity labels were matched. You can enter settings manually.\n\nRecognized text:\n" + result.text.take(1800))
                             .setPositiveButton("OK", null).show()
                     } else {
-                        showOcrCandidateReview(candidates, result.text)
+                        showOcrCandidateReview(candidates, result.text, screenshotSha256)
                     }
                 }
                 .addOnFailureListener { error ->
@@ -297,7 +306,8 @@ class MainActivity : ComponentActivity() {
      */
     private fun showOcrCandidateReview(
         candidates: List<OcrSettingCandidate>,
-        recognizedText: String
+        recognizedText: String,
+        screenshotSha256: String
     ) {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -356,7 +366,7 @@ class MainActivity : ComponentActivity() {
                         val value = valueField.text.toString().trim().toInt()
                         val minimum = rangeFields.first.text.toString().trim().toInt()
                         val maximum = rangeFields.second.text.toString().trim().toInt()
-                        NumericGameSetting(candidate.key, value, minimum, maximum)
+                        NumericGameSetting(candidate.key, value, minimum, maximum, candidate.sourceLine, candidate.confidence.name)
                     }
                     val device = collectDeviceProfile()
                     val profile = FreeFireSettingsProfile(
@@ -374,6 +384,7 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         notes = buildString {
                             append("OCR screenshot reviewed and confirmed by user.")
+                            append("\\nScreenshot SHA-256: ").append(screenshotSha256)
                             notes.text.toString().trim().takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
                             append("\nOCR source text (truncated): ")
                             append(recognizedText.take(1200))
