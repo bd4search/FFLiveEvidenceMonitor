@@ -13,8 +13,7 @@ data class CaptureSamplingDecision(
 
 object CaptureSamplingPolicy {
     fun decide(plan: AdaptiveRuntimePlan): CaptureSamplingDecision {
-        val severeThermal = plan.explanation.contains("severe thermal", ignoreCase = true) ||
-            (plan.tier == RuntimeTier.CONSERVATIVE && !plan.allowOnDeviceVision)
+        val severeThermal = !plan.allowCaptureSampling
         return CaptureSamplingDecision(
             shouldPersistFrame = !severeThermal,
             minimumFrameIntervalMs = plan.minimumFrameIntervalMs.coerceIn(500L, 10_000L),
