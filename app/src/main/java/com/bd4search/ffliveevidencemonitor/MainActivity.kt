@@ -123,11 +123,6 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (sessionClock.isRunning) {
-            sessionStatus.text = "Session active • Timer preserved"
-            sessionButton.text = "Stop session"
-            checkpointButton.isEnabled = true
-            captureButton.isEnabled = true
-            (captureButton.tag as? Button)?.isEnabled = true
             Choreographer.getInstance().postFrameCallback(frameCallback)
         }
     }
