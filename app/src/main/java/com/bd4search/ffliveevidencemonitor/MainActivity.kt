@@ -321,7 +321,15 @@ class MainActivity : ComponentActivity() {
             form.addView(field, matchWrap())
             return field
         }
-        addLabel("Check every OCR value against your original game settings. Nothing is saved until you press Save.")
+        addLabel("Game edition")
+        val editionSpinner = android.widget.Spinner(this)
+        val editionValues = listOf(FreeFireEdition.FREE_FIRE, FreeFireEdition.FREE_FIRE_MAX)
+        editionSpinner.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("Free Fire", "Free Fire MAX")
+        )
+        form.addView(editionSpinner, matchWrap())
+        addLabel("Check every OCR value and range against your original game settings. Nothing is saved until you press Save.")
         val rows = candidates.map { candidate ->
             addLabel(candidate.key.replace('_', ' ').uppercase(Locale.ROOT))
             val value = addField("Value", candidate.value.toString())
@@ -353,7 +361,7 @@ class MainActivity : ComponentActivity() {
                     val device = collectDeviceProfile()
                     val profile = FreeFireSettingsProfile(
                         profileId = java.util.UUID.randomUUID().toString(),
-                        edition = FreeFireEdition.FREE_FIRE,
+                        edition = editionValues[editionSpinner.selectedItemPosition],
                         gameVersion = null,
                         deviceManufacturer = device.manufacturer,
                         deviceModel = device.model,
@@ -366,13 +374,13 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         notes = buildString {
                             append("OCR screenshot reviewed and confirmed by user.")
-                            notes.text.toString().trim().takeIf { it.isNotEmpty() }?.let { append("\\n").append(it) }
+                            notes.text.toString().trim().takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
                             append("\\nOCR source text (truncated): ")
                             append(recognizedText.take(1200))
                         }
                     )
                     val issues = FreeFireSettingsProfileValidator.validate(profile)
-                    require(issues.isEmpty()) { issues.joinToString("\\n") { it.message } }
+                    require(issues.isEmpty()) { issues.joinToString("\n") { it.message } }
                     FreeFireSettingsProfileStore(evidenceDatabase).save(profile)
                     dialog.dismiss()
                     Toast.makeText(this, "Reviewed settings saved locally", Toast.LENGTH_LONG).show()
