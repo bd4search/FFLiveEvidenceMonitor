@@ -292,14 +292,22 @@ class MainActivity : ComponentActivity() {
             return
         }
         val annotationView = HudAnnotationView(this, bitmap)
+        val controlLabels = listOf("Fire Button", "Joystick", "Scope Button", "Jump Button", "Crouch Button", "Prone Button", "Other")
+        val controlPicker = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity, android.R.layout.simple_spinner_dropdown_item, controlLabels
+            )
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 8, 16, 8)
+            addView(TextView(this@MainActivity).apply { text = "Control to annotate"; textSize = 13f })
+            addView(controlPicker, matchWrap())
             addView(annotationView, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.48f).toInt()
+                ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.42f).toInt()
             ))
             addView(TextView(this@MainActivity).apply {
-                text = "Drag across the visible Fire Button to mark its bounding box. This records screen geometry only; it does not read or control game touches."
+                text = "Drag across the selected visible control to mark its bounding box. This records screen geometry only; it does not read or control game touches."
                 textSize = 13f
                 setPadding(0, 10, 0, 4)
             })
@@ -321,7 +329,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val json = org.json.JSONObject().apply {
                     put("schema_version", 1)
-                    put("kind", "user_annotated_fire_button_bounds")
+                    put("kind", "user_annotated_hud_control_bounds")\n                    put("control_label", controlLabels[controlPicker.selectedItemPosition])
                     put("source_sha256", digest)
                     put("image_width_px", bitmap.width)
                     put("image_height_px", bitmap.height)
@@ -332,9 +340,16 @@ class MainActivity : ComponentActivity() {
                     put("saved_at_utc_ms", System.currentTimeMillis())
                     put("review_required", true)
                 }
-                getSharedPreferences("ai4ffbd_hud_annotations", Context.MODE_PRIVATE)
-                    .edit().putString("latest_fire_button_annotation", json.toString()).apply()
-                Toast.makeText(this, "HUD annotation saved locally", Toast.LENGTH_LONG).show()
+                val preferences = getSharedPreferences("ai4ffbd_hud_annotations", Context.MODE_PRIVATE)
+                val saved = runCatching {
+                    org.json.JSONArray(preferences.getString("annotations", "[]") ?: "[]")
+                }.getOrElse { org.json.JSONArray() }
+                saved.put(json)
+                preferences.edit()
+                    .putString("annotations", saved.toString())
+                    .putString("latest_fire_button_annotation", json.toString())
+                    .apply()
+                Toast.makeText(this, "${controlLabels[controlPicker.selectedItemPosition]} annotation saved locally (${saved.length()} total)", Toast.LENGTH_LONG).show()
                 bitmap.recycle()
                 dialog.dismiss()
             }
