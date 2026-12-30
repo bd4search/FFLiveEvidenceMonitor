@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
 
         // Reuse only persisted, app-owned diagnostic records. These are not game FPS
         // or hidden gameplay measurements; the metric names retain their app scope.
-        val recentSessions = evidenceDatabase.sessionSummaries().takeLast(5).asReversed()
+        val recentSessions = evidenceDatabase.sessionSummaries().take(5)
         val recentRecords = recentSessions.flatMap { summary ->
             evidenceDatabase.recordsForSession(summary.sessionId).takeLast(40)
         }.takeLast(80)
