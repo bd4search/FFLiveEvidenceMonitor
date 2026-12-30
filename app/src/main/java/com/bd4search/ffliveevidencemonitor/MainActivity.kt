@@ -161,14 +161,50 @@ class MainActivity : ComponentActivity() {
      */
     private fun answerAssistantQuestion(question: String): String {
         val observation = CoachQuestionInterpreter.classify(question)
-        val evidence = if (observation != CoachObservation.NO_SPECIFIC_ISSUE) {
-            listOf(CoachEvidence(
+        val evidence = mutableListOf<CoachEvidence>()
+        if (observation != CoachObservation.NO_SPECIFIC_ISSUE) {
+            evidence += CoachEvidence(
                 evidenceId = "chat-note-" + java.util.UUID.randomUUID().toString(),
                 kind = CoachEvidenceKind.USER_NOTE,
                 summary = question,
                 status = EvidenceStatus.OK
-            ))
-        } else emptyList()
+            )
+        }
+
+        // Reuse only persisted, app-owned diagnostic records. These are not game FPS
+        // or hidden gameplay measurements; the metric names retain their app scope.
+        val recentSessions = evidenceDatabase.sessionSummaries().takeLast(5).asReversed()
+        val recentRecords = recentSessions.flatMap { summary ->
+            evidenceDatabase.recordsForSession(summary.sessionId).takeLast(40)
+        }.takeLast(80)
+        recentRecords.forEach { record ->
+            when {
+                record.metric == "app.frame.average_ms" || record.metric == "app.frame.p95_ms" -> {
+                    val numeric = record.value?.toDoubleOrNull()
+                    if (numeric != null && numeric.isFinite() && numeric >= 0.0) {
+                        evidence += CoachEvidence(
+                            evidenceId = record.evidenceId,
+                            kind = CoachEvidenceKind.APP_FRAME_TIMING,
+                            summary = record.metric + " = " + numeric + " " + (record.unit ?: ""),
+                            metric = record.metric,
+                            value = numeric,
+                            unit = record.unit,
+                            status = record.status
+                        )
+                    }
+                }
+                record.metric == "device.thermal.status" -> {
+                    evidence += CoachEvidence(
+                        evidenceId = record.evidenceId,
+                        kind = CoachEvidenceKind.APP_THERMAL_STATUS,
+                        summary = "Android thermal status: " + (record.value ?: "unavailable"),
+                        metric = record.metric,
+                        status = record.status
+                    )
+                }
+            }
+        }
+
         val device = collectDeviceProfile()
         val profile = FreeFireSettingsProfileStore(evidenceDatabase).all()
             .firstOrNull { it.deviceModel.equals(device.model, ignoreCase = true) }
@@ -189,15 +225,34 @@ class MainActivity : ComponentActivity() {
                 appendLine(item.explanation)
                 appendLine("পরীক্ষার প্রস্তাব: " + item.reversibleAction)
                 appendLine("Confidence: " + item.confidence)
-                appendLine("Evidence: user-reported chat note")
+                appendLine("Evidence IDs: " + item.evidenceIds.joinToString())
+            }
+            if (recentSessions.isNotEmpty()) {
+                appendLine()
+                appendLine("সাম্প্রতিক local diagnostic sessions:")
+                recentSessions.forEach { session ->
+                    appendLine(
+                        "• " + session.state + " | " + session.recordCount +
+                            " records | " + java.text.DateFormat.getDateTimeInstance().format(
+                                java.util.Date(session.startedAtUtcMs)
+                            )
+                    )
+                }
+            } else {
+                appendLine()
+                appendLine("এখনো কোনো saved diagnostic session পাওয়া যায়নি।")
+            }
+            if (profile != null) {
+                appendLine()
+                appendLine("Saved settings context: " + profile.edition + " / " + (profile.gameVersion ?: "version unknown"))
             }
             if (report.recommendations.isEmpty()) {
-                appendLine("এই প্রশ্নটি বর্তমান offline coach-এর পরিচিত symptom category-তে পড়েনি।")
-                appendLine("আরও নির্দিষ্টভাবে কী দেখেছেন তা লিখুন, অথবা Evidence & Reports workspace ব্যবহার করুন।")
+                appendLine()
+                appendLine("এই প্রশ্নে নির্ভরযোগ্য পরামর্শ দেওয়ার মতো নির্দিষ্ট evidence পাওয়া যায়নি।")
+                appendLine("আরও নির্দিষ্টভাবে কী দেখেছেন তা লিখুন, অথবা একটি consented diagnostic session নিন।")
             }
             appendLine()
-            appendLine("সীমাবদ্ধতা: এটি আপনার লেখা observation, game-এর সরাসরি measurement নয়।")
-            appendLine("Bullet trajectory, hitbox, aim-assist বা server hit registration মাপা হয়নি।")
+            appendLine("সীমাবদ্ধতা: session metrics companion app-এর Android diagnostics; এগুলো game FPS, aim, hitbox বা server hit registration মাপে না।")
         }.trim()
     }
 
