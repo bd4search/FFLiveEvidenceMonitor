@@ -19,6 +19,16 @@ class SensitivityOcrParserTest {
         assertEquals(listOf("red_dot"), parsed.map { it.key })
     }
 
+    @Test fun usesFirstValueAfterLabelNotTrailingUiMaximum() {
+        val parsed = SensitivityOcrParser.parse("General 95 / 200")
+        assertEquals(95, parsed.single().value)
+    }
+
+    @Test fun omitsDuplicateLabelsAsAmbiguous() {
+        val parsed = SensitivityOcrParser.parse("General 95\\nGeneral 90\\nRed Dot 80")
+        assertEquals(listOf("red_dot"), parsed.map { it.key })
+    }
+
     @Test fun doesNotInventMissingValues() {
         assertTrue(SensitivityOcrParser.parse("General").isEmpty())
     }
