@@ -31,7 +31,9 @@ A local-first Free Fire / Free Fire MAX read-only coach. No game-process access,
 - [x] Save only user-confirmed candidates as a local SQLite settings profile with screenshot-review source and timestamp.
 - [x] Compute and store the selected screenshot SHA-256 digest in the reviewed profile notes.
 - [x] Persist each candidate's original OCR source line and review-required confidence marker through SQLite and profile JSON export/import.
-- [ ] Add a user-guided HUD annotation workflow for Fire Button center/size; do not claim automatic button detection without a validated detector.
+- [x] Add a user-guided HUD screenshot annotation workflow with drag-to-select Fire Button bounds.
+- [x] Validate normalized bounds and save source screenshot SHA-256, image dimensions, timestamp and review-required marker locally.
+- [ ] Associate saved HUD annotations with named device/game-edition profiles and support multiple labelled controls.
 - [x] Do not infer undocumented sensitivity scales; all numeric ranges remain user-confirmed.
 
 ## Stage D — Evidence review and computer vision
