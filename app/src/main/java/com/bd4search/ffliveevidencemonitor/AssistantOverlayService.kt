@@ -63,13 +63,13 @@ class AssistantOverlayService : Service() {
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    view.setTag(R.id.overlay_touch_state, floatArrayOf(
+                    view.setTag(floatArrayOf(
                         event.rawX, event.rawY, params.x.toFloat(), params.y.toFloat(), 0f
                     ))
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val state = view.getTag(R.id.overlay_touch_state) as? FloatArray ?: return@setOnTouchListener false
+                    val state = view.getTag() as? FloatArray ?: return@setOnTouchListener false
                     val dx = event.rawX - state[0]
                     val dy = event.rawY - state[1]
                     if (abs(dx) > touchSlop || abs(dy) > touchSlop) state[4] = 1f
