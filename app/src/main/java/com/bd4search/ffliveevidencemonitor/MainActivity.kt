@@ -75,6 +75,21 @@ class MainActivity : ComponentActivity() {
     private var pendingSessionExportId: String? = null
     private var pendingProfileExport: FreeFireSettingsProfile? = null
     private var pendingBundleExportId: String? = null
+    private var pendingOverlayPermissionRequest = false
+
+    override fun onResume() {
+        super.onResume()
+        if (pendingOverlayPermissionRequest) {
+            pendingOverlayPermissionRequest = false
+            if (AssistantOverlayPermission.isGranted(this)) {
+                if (!AssistantOverlayPermission.start(this)) {
+                    Toast.makeText(this, "Floating assistant could not start. Open AI4FFbd and try again.", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                Toast.makeText(this, "Floating assistant permission was not enabled.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,8 +119,8 @@ class MainActivity : ComponentActivity() {
             AI4FFbdAssistantScreen(
                 onTrain = {
                     AlertDialog.Builder(this)
-                        .setTitle("Train AI")
-                        .setMessage("Training uses only evidence you explicitly provide or approve. Screen capture requires Android's separate consent. No microphone or game-control access is used.")
+                        .setTitle("Start AI evidence session")
+                        .setMessage("This build does not train or fine-tune an AI model yet. Continue starts a local diagnostic session; screen capture is a separate optional Android consent step. No microphone or game-control access is used.")
                         .setPositiveButton("Continue") { _, _ ->
                             if (!sessionClock.isRunning) toggleSession()
                             requestScreenCaptureConsent()
@@ -119,6 +134,7 @@ class MainActivity : ComponentActivity() {
                             Toast.makeText(this, "Could not start floating assistant", Toast.LENGTH_SHORT).show()
                         }
                     } else {
+                        pendingOverlayPermissionRequest = true
                         startActivity(AssistantOverlayPermission.settingsIntent(this))
                     }
                 },
@@ -682,11 +698,13 @@ class MainActivity : ComponentActivity() {
         val nowWall = System.currentTimeMillis()
         if (sessionClock.start(nowElapsed)) {
             evidenceStore.startSession(nowWall, nowElapsed, collectDeviceProfile())
-            sessionStatus.text = "Session active • Local timer running"
-            sessionButton.text = "Stop session"
-            checkpointButton.isEnabled = true
-            captureButton.isEnabled = true
-            (captureButton.tag as? Button)?.isEnabled = true
+            if (::sessionStatus.isInitialized) sessionStatus.text = "Session active • Local timer running"
+            if (::sessionButton.isInitialized) sessionButton.text = "Stop session"
+            if (::checkpointButton.isInitialized) checkpointButton.isEnabled = true
+            if (::captureButton.isInitialized) {
+                captureButton.isEnabled = true
+                (captureButton.tag as? Button)?.isEnabled = true
+            }
             frameTimingTracker.reset()
             Choreographer.getInstance().postFrameCallback(frameCallback)
             updateEvidenceStatus()
@@ -702,11 +720,13 @@ class MainActivity : ComponentActivity() {
             }
             val duration = sessionClock.stop(nowElapsed) ?: 0L
             evidenceStore.stopSession(nowWall, nowElapsed)
-            sessionStatus.text = "Session stopped • Duration: ${duration / 1000}s"
-            sessionButton.text = "Start local session"
-            checkpointButton.isEnabled = false
-            captureButton.isEnabled = false
-            (captureButton.tag as? Button)?.isEnabled = false
+            if (::sessionStatus.isInitialized) sessionStatus.text = "Session stopped • Duration: ${duration / 1000}s"
+            if (::sessionButton.isInitialized) sessionButton.text = "Start local session"
+            if (::checkpointButton.isInitialized) checkpointButton.isEnabled = false
+            if (::captureButton.isInitialized) {
+                captureButton.isEnabled = false
+                (captureButton.tag as? Button)?.isEnabled = false
+            }
             updateEvidenceStatus()
         }
     }
@@ -801,18 +821,23 @@ class MainActivity : ComponentActivity() {
         add("device.battery.temperature", sample.batteryTemperatureC?.toString(), "celsius", "ACTION_BATTERY_CHANGED")
         add("device.thermal.status", sample.thermalStatus, null, "PowerManager.currentThermalStatus")
         add("app.process.cpu_time", sample.appProcessCpuTimeMs.toString(), "ms", "Process.getElapsedCpuTime")
-        performanceStatus.text = buildString {
-            appendLine("Captured at UTC ms: ${sample.capturedAtUtcMs}")
-            appendLine("Battery: ${sample.batteryPercent?.let { "${it}%" } ?: "Unavailable"}")
-            appendLine("Battery temperature: ${sample.batteryTemperatureC?.let { "${it}°C" } ?: "Unavailable"}")
-            appendLine("Thermal status: ${sample.thermalStatus ?: "Unavailable"}")
-            append("App process CPU time: ${sample.appProcessCpuTimeMs} ms (cumulative)")
+        if (::performanceStatus.isInitialized) {
+            performanceStatus.text = buildString {
+                appendLine("Captured at UTC ms: ${sample.capturedAtUtcMs}")
+                appendLine("Battery: ${sample.batteryPercent?.let { "${it}%" } ?: "Unavailable"}")
+                appendLine("Battery temperature: ${sample.batteryTemperatureC?.let { "${it}°C" } ?: "Unavailable"}")
+                appendLine("Thermal status: ${sample.thermalStatus ?: "Unavailable"}")
+                append("App process CPU time: ${sample.appProcessCpuTimeMs} ms (cumulative)")
+            }
         }
         updateEvidenceStatus()
     }
 
     private fun updateEvidenceStatus() {
-        evidenceStatus.text = "${evidenceStore.recordCount} records • Persistent local SQLite"
+        if (::evidenceStatus.isInitialized) {
+            evidenceStatus.text = "${evidenceStore.recordCount} records • Persistent local SQLite"
+        }
+        refreshCoachUi()
     }
 
     private fun showSessionComparison() {
