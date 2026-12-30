@@ -375,7 +375,7 @@ class MainActivity : ComponentActivity() {
                         notes = buildString {
                             append("OCR screenshot reviewed and confirmed by user.")
                             notes.text.toString().trim().takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
-                            append("\\nOCR source text (truncated): ")
+                            append("\nOCR source text (truncated): ")
                             append(recognizedText.take(1200))
                         }
                     )
@@ -393,7 +393,7 @@ class MainActivity : ComponentActivity() {
         }
         dialog.show()
     }
-\n    private var uiRevision by mutableIntStateOf(0)
+    private var uiRevision by mutableIntStateOf(0)
 
     private fun refreshCoachUi() {
         uiRevision++
