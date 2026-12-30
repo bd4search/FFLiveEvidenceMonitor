@@ -12,7 +12,9 @@ data class NumericGameSetting(
     val key: String,
     val value: Int,
     val minimum: Int,
-    val maximum: Int
+    val maximum: Int,
+    val sourceLine: String? = null,
+    val ocrConfidence: String? = null
 )
 
 data class FreeFireSettingsProfile(
