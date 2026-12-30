@@ -17,7 +17,8 @@ A local-first Free Fire / Free Fire MAX read-only coach. No game-process access,
 
 ## Stage B — Capture and evidence integrity
 - [x] Existing user-consented MediaProjection capture and visible foreground notification.
-- [x] Add reusable SHA-256 frame fingerprint and private-root / archive-entry path-safety helpers with unit tests.\n- [ ] Wire frame fingerprints and provenance metadata into every saved frame record.
+- [x] Add reusable SHA-256 frame fingerprint and private-root / archive-entry path-safety helpers with unit tests.
+- [ ] Wire frame fingerprints and provenance metadata into every saved frame record.
 - [ ] Integrate path validation into frame loading and ZIP export/import; report missing frames.
 - [ ] Handle display rotation/size changes, projection revocation and low-memory backpressure.
 - [ ] Test consent, stop, process death, storage cleanup and long-session behavior on physical devices.
