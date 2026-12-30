@@ -273,14 +273,13 @@ class MainActivity : ComponentActivity() {
             recognizer.process(image)
                 .addOnSuccessListener { result ->
                     val candidates = SensitivityOcrParser.parse(result.text)
-                    val summary = if (candidates.isEmpty()) {
-                        "No supported sensitivity labels were matched. Enter values manually if needed.\n\nRecognized text:\n" + result.text.take(1800)
+                    if (candidates.isEmpty()) {
+                        AlertDialog.Builder(this).setTitle("Sensitivity scan")
+                            .setMessage("No supported sensitivity labels were matched. You can enter settings manually.\n\nRecognized text:\n" + result.text.take(1800))
+                            .setPositiveButton("OK", null).show()
                     } else {
-                        candidates.joinToString("\n") { it.key + ": " + it.value + "  • review required" } +
-                            "\n\nThese are OCR candidates, not verified settings. Check each value against the original game screen before saving."
+                        showOcrCandidateReview(candidates, result.text)
                     }
-                    AlertDialog.Builder(this).setTitle("Sensitivity scan — review")
-                        .setMessage(summary).setPositiveButton("OK", null).show()
                 }
                 .addOnFailureListener { error ->
                     Toast.makeText(this, "Screenshot OCR failed: " + (error.localizedMessage ?: "unknown error"), Toast.LENGTH_LONG).show()
@@ -291,7 +290,102 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Unable to read selected image: " + (error.localizedMessage ?: "invalid image"), Toast.LENGTH_LONG).show()
         }
     }
-    private var uiRevision by mutableIntStateOf(0)
+
+    /**
+     * Lets the user correct every OCR candidate and explicitly confirm its range
+     * before it is written to the existing local SQLite settings-profile store.
+     */
+    private fun showOcrCandidateReview(
+        candidates: List<OcrSettingCandidate>,
+        recognizedText: String
+    ) {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 8, 20, 8)
+        }
+        fun addLabel(text: String) {
+            form.addView(TextView(this).apply {
+                this.text = text
+                textSize = 13f
+                setTextColor(0xFF526176.toInt())
+                setPadding(0, 10, 0, 2)
+            }, matchWrap())
+        }
+        fun addField(hint: String, value: String): android.widget.EditText {
+            val field = android.widget.EditText(this).apply {
+                this.hint = hint
+                setText(value)
+                textSize = 14f
+                singleLine = true
+            }
+            form.addView(field, matchWrap())
+            return field
+        }
+        addLabel("Check every OCR value against your original game settings. Nothing is saved until you press Save.")
+        val rows = candidates.map { candidate ->
+            addLabel(candidate.key.replace('_', ' ').uppercase(Locale.ROOT))
+            val value = addField("Value", candidate.value.toString())
+            val minimum = addField("Minimum shown by game", "0")
+            val maximum = addField("Maximum shown by game", "200")
+            Triple(candidate, value, Pair(minimum, maximum))
+        }
+        addLabel("Optional notes")
+        val notes = addField("e.g. screenshot date / game version", "")
+        val scroll = ScrollView(this).apply {
+            addView(form)
+            isFillViewport = true
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Review OCR candidates")
+            .setView(scroll)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save reviewed profile", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                try {
+                    val settings = rows.map { (candidate, valueField, rangeFields) ->
+                        val value = valueField.text.toString().trim().toInt()
+                        val minimum = rangeFields.first.text.toString().trim().toInt()
+                        val maximum = rangeFields.second.text.toString().trim().toInt()
+                        NumericGameSetting(candidate.key, value, minimum, maximum)
+                    }
+                    val device = collectDeviceProfile()
+                    val profile = FreeFireSettingsProfile(
+                        profileId = java.util.UUID.randomUUID().toString(),
+                        edition = FreeFireEdition.FREE_FIRE,
+                        gameVersion = null,
+                        deviceManufacturer = device.manufacturer,
+                        deviceModel = device.model,
+                        androidApiLevel = device.apiLevel,
+                        displayWidthPx = device.displayWidthPx,
+                        displayHeightPx = device.displayHeightPx,
+                        refreshRateHz = device.refreshRateHz,
+                        captureSource = SettingsCaptureSource.USER_SCREENSHOT_REVIEW,
+                        capturedAtUtcMs = System.currentTimeMillis(),
+                        settings = settings,
+                        notes = buildString {
+                            append("OCR screenshot reviewed and confirmed by user.")
+                            notes.text.toString().trim().takeIf { it.isNotEmpty() }?.let { append("\\n").append(it) }
+                            append("\\nOCR source text (truncated): ")
+                            append(recognizedText.take(1200))
+                        }
+                    )
+                    val issues = FreeFireSettingsProfileValidator.validate(profile)
+                    require(issues.isEmpty()) { issues.joinToString("\\n") { it.message } }
+                    FreeFireSettingsProfileStore(evidenceDatabase).save(profile)
+                    dialog.dismiss()
+                    Toast.makeText(this, "Reviewed settings saved locally", Toast.LENGTH_LONG).show()
+                } catch (error: Exception) {
+                    AlertDialog.Builder(this).setTitle("Review values")
+                        .setMessage(error.message ?: "Please correct the values and ranges.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+\n    private var uiRevision by mutableIntStateOf(0)
 
     private fun refreshCoachUi() {
         uiRevision++
