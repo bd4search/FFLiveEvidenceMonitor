@@ -125,8 +125,8 @@ class ScreenEvidenceService : Service() {
         val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
         val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
         val density = metrics.densityDpi.coerceAtLeast(1)
-        val readerCapacity = (initialPlan.maxQueuedFrames + 1).coerceIn(2, 4)
-        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, readerCapacity)
+        val initialCaptureDecision = CaptureSamplingPolicy.decide(initialPlan)
+        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, initialCaptureDecision.readerCapacity)
         imageReader?.setOnImageAvailableListener({ reader ->
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
             image.use {
@@ -139,8 +139,9 @@ class ScreenEvidenceService : Service() {
                     nextPlanRefreshAtMs = now + PLAN_REFRESH_INTERVAL_MS
                 }
                 val currentPlan = runtimePlan ?: readRuntimePlan().also { runtimePlan = it }
-                if (!currentPlan.allowOnDeviceVision || now < nextSampleAtMs) return@use
-                nextSampleAtMs = now + currentPlan.minimumFrameIntervalMs.coerceIn(500L, 10_000L)
+                val captureDecision = CaptureSamplingPolicy.decide(currentPlan)
+                if (!captureDecision.shouldPersistFrame || now < nextSampleAtMs) return@use
+                nextSampleAtMs = now + captureDecision.minimumFrameIntervalMs
                 saveSample(it)
             }
         }, workerHandler)
@@ -159,8 +160,9 @@ class ScreenEvidenceService : Service() {
     } catch (_: Exception) {
         // Fail closed to the smallest bounded capture profile if OS diagnostics fail.
         AdaptiveRuntimePlan(
-            RuntimeTier.CONSERVATIVE, 480, 1_500L, 1, 1, true,
-            "Resource diagnostics unavailable; using conservative capture limits."
+            RuntimeTier.CONSERVATIVE, 480, 1_500L, 1, 1, false,
+            "Resource diagnostics unavailable; using conservative capture limits.",
+            allowCaptureSampling = true
         )
     }
 
