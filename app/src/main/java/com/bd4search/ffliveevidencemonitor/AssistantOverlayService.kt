@@ -20,7 +20,6 @@ import kotlin.math.abs
 class AssistantOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var bubble: TextView? = null
-    private var layoutParams: WindowManager.LayoutParams? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -39,7 +38,7 @@ class AssistantOverlayService : Service() {
             setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER
             setBackgroundColor(0xFF15516A.toInt())
-            contentDescription = "Move or open AI4FFbd assistant"
+            contentDescription = "Open AI4FFbd assistant"
             isClickable = true
         }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -75,32 +74,49 @@ class AssistantOverlayService : Service() {
                     if (abs(dx) > touchSlop || abs(dy) > touchSlop) state[4] = 1f
                     if (state[4] > 0f) {
                         val bounds = displayBounds()
-                        params.x = (state[2] - dx).toInt().coerceIn(0, (bounds.first - width).coerceAtLeast(0))
-                        params.y = (state[3] + dy).toInt().coerceIn(0, (bounds.second - width).coerceAtLeast(0))
-                        try { manager.updateViewLayout(view, params) } catch (_: IllegalArgumentException) { }
+                        params.x = (state[2] + dx).toInt()
+                            .coerceIn(0, (bounds.first - width).coerceAtLeast(0))
+                        params.y = (state[3] + dy).toInt()
+                            .coerceIn(0, (bounds.second - width).coerceAtLeast(0))
+                        try {
+                            manager.updateViewLayout(view, params)
+                        } catch (_: IllegalArgumentException) {
+                            // The view may have been detached while the gesture was ending.
+                        }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    val state = view.getTag(R.id.overlay_touch_state) as? FloatArray
+                    val state = view.getTag() as? FloatArray
                     if (state != null && state[4] == 0f) openAssistant()
-                    preferences.edit().putInt(KEY_X, params.x).putInt(KEY_Y, params.y).apply()
+                    savePosition(preferences, params)
+                    view.setTag(null)
                     view.performClick()
                     true
                 }
-                MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_CANCEL -> {
+                    savePosition(preferences, params)
+                    view.setTag(null)
+                    true
+                }
                 else -> false
             }
         }
         try {
             manager.addView(view, params)
             bubble = view
-            layoutParams = params
         } catch (_: SecurityException) {
             stopSelf()
         } catch (_: IllegalStateException) {
             stopSelf()
         }
+    }
+
+    private fun savePosition(
+        preferences: android.content.SharedPreferences,
+        params: WindowManager.LayoutParams
+    ) {
+        preferences.edit().putInt(KEY_X, params.x).putInt(KEY_Y, params.y).apply()
     }
 
     private fun openAssistant() {
@@ -118,10 +134,13 @@ class AssistantOverlayService : Service() {
 
     override fun onDestroy() {
         bubble?.let { view ->
-            try { windowManager?.removeView(view) } catch (_: Exception) { }
+            try {
+                windowManager?.removeView(view)
+            } catch (_: Exception) {
+                // The window may already have been removed by the system.
+            }
         }
         bubble = null
-        layoutParams = null
         windowManager = null
         super.onDestroy()
     }
