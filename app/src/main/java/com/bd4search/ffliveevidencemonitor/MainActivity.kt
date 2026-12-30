@@ -329,7 +329,8 @@ class MainActivity : ComponentActivity() {
                 }
                 val json = org.json.JSONObject().apply {
                     put("schema_version", 1)
-                    put("kind", "user_annotated_hud_control_bounds")\n                    put("control_label", controlLabels[controlPicker.selectedItemPosition])
+                    put("kind", "user_annotated_hud_control_bounds")
+                    put("control_label", controlLabels[controlPicker.selectedItemPosition])
                     put("source_sha256", digest)
                     put("image_width_px", bitmap.width)
                     put("image_height_px", bitmap.height)
