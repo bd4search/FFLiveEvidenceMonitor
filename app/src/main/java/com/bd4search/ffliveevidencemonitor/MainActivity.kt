@@ -399,12 +399,22 @@ class MainActivity : ComponentActivity() {
 
     private fun scanSensitivityScreenshot(uri: android.net.Uri) {
         val screenshotSha256 = runCatching {
-            java.security.MessageDigest.getInstance("SHA-256").digest(
-                contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Unable to read selected screenshot")
-            ).joinToString("") { "%02x".format(it) }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val input = contentResolver.openInputStream(uri)
+                ?: error("Unable to read selected screenshot")
+            input.use { stream ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    if (count > 0) digest.update(buffer, 0, count)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
         }.getOrElse { error ->
-            Toast.makeText(this, "Unable to fingerprint screenshot: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+            if (!isFinishing && !isDestroyed) {
+                Toast.makeText(this, "Unable to fingerprint screenshot: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
             return
         }
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -413,6 +423,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Reading screenshot on this device…", Toast.LENGTH_SHORT).show()
             recognizer.process(image)
                 .addOnSuccessListener { result ->
+                    if (isFinishing || isDestroyed) return@addOnSuccessListener
                     val candidates = SensitivityOcrParser.parse(result.text)
                     if (candidates.isEmpty()) {
                         AlertDialog.Builder(this).setTitle("Sensitivity scan")
@@ -423,12 +434,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 .addOnFailureListener { error ->
-                    Toast.makeText(this, "Screenshot OCR failed: " + (error.localizedMessage ?: "unknown error"), Toast.LENGTH_LONG).show()
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(this, "Screenshot OCR failed: " + (error.localizedMessage ?: "unknown error"), Toast.LENGTH_LONG).show()
+                    }
                 }
                 .addOnCompleteListener { recognizer.close() }
         } catch (error: Exception) {
             recognizer.close()
-            Toast.makeText(this, "Unable to read selected image: " + (error.localizedMessage ?: "invalid image"), Toast.LENGTH_LONG).show()
+            if (!isFinishing && !isDestroyed) {
+                Toast.makeText(this, "Unable to read selected image: " + (error.localizedMessage ?: "invalid image"), Toast.LENGTH_LONG).show()
+            }
         }
     }
 
