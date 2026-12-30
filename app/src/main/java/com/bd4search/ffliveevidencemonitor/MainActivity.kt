@@ -806,6 +806,7 @@ class MainActivity : ComponentActivity() {
     private fun capturePerformanceSnapshot() {
         if (!sessionClock.isRunning) return
         val sample = performanceReader.capture()
+        val adaptive = performanceReader.captureAdaptiveRuntime()
         fun add(metric: String, value: String?, unit: String?, method: String) {
             evidenceStore.addSystemReading(
                 metric = metric,
@@ -821,12 +822,23 @@ class MainActivity : ComponentActivity() {
         add("device.battery.temperature", sample.batteryTemperatureC?.toString(), "celsius", "ACTION_BATTERY_CHANGED")
         add("device.thermal.status", sample.thermalStatus, null, "PowerManager.currentThermalStatus")
         add("app.process.cpu_time", sample.appProcessCpuTimeMs.toString(), "ms", "Process.getElapsedCpuTime")
+        add("runtime.available_ram", adaptive.signals.availableRamBytes.toString(), "bytes", "ActivityManager.MemoryInfo")
+        add("runtime.tier", adaptive.plan.tier.name, null, "AdaptiveRuntimePlanner")
+        add("runtime.frame_dimension_limit", adaptive.plan.maxFrameDimensionPx.toString(), "px", "AdaptiveRuntimePlanner")
+        add("runtime.frame_interval", adaptive.plan.minimumFrameIntervalMs.toString(), "ms", "AdaptiveRuntimePlanner")
+        add("runtime.analysis_concurrency", adaptive.plan.maxConcurrentAnalysisTasks.toString(), "tasks", "AdaptiveRuntimePlanner")
+        add("runtime.on_device_vision_allowed", adaptive.plan.allowOnDeviceVision.toString(), "boolean", "AdaptiveRuntimePlanner")
         if (::performanceStatus.isInitialized) {
             performanceStatus.text = buildString {
                 appendLine("Captured at UTC ms: ${sample.capturedAtUtcMs}")
                 appendLine("Battery: ${sample.batteryPercent?.let { "${it}%" } ?: "Unavailable"}")
                 appendLine("Battery temperature: ${sample.batteryTemperatureC?.let { "${it}°C" } ?: "Unavailable"}")
                 appendLine("Thermal status: ${sample.thermalStatus ?: "Unavailable"}")
+                appendLine("Adaptive runtime tier: ${adaptive.plan.tier}")
+                appendLine("Frame limit: ${adaptive.plan.maxFrameDimensionPx}px • Interval: ${adaptive.plan.minimumFrameIntervalMs}ms")
+                appendLine("Analysis concurrency: ${adaptive.plan.maxConcurrentAnalysisTasks}")
+                appendLine("On-device vision allowed: ${adaptive.plan.allowOnDeviceVision}")
+                appendLine("Policy: ${adaptive.plan.explanation}")
                 append("App process CPU time: ${sample.appProcessCpuTimeMs} ms (cumulative)")
             }
         }
