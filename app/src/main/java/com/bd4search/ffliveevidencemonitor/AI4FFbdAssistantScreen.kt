@@ -21,7 +21,8 @@ private data class AssistantMessage(val text: String, val fromUser: Boolean)
 fun AI4FFbdAssistantScreen(
     onTrain: () -> Unit,
     onEnableFloating: () -> Unit,
-    onOpenEvidence: () -> Unit
+    onOpenEvidence: () -> Unit,
+    onAsk: (String) -> String
 ) {
     var input by remember { mutableStateOf("") }
     var messages by remember {
@@ -68,7 +69,10 @@ fun AI4FFbdAssistantScreen(
                     Button(onClick = {
                         val question = input.trim()
                         if (question.isNotEmpty()) {
-                            messages = messages + AssistantMessage(question, true) + AssistantMessage("আপনার প্রশ্ন পেয়েছি। নির্ভরযোগ্য উত্তর দিতে সংশ্লিষ্ট evidence প্রয়োজন হতে পারে। এই Phase-এ chat interface প্রস্তুত; পূর্ণ AI reasoning পরবর্তী integration phase-এ যুক্ত হবে।", false)
+                            messages = messages + AssistantMessage(question, true)
+                            val answer = runCatching { onAsk(question) }
+                                .getOrElse { "এই প্রশ্নটি বিশ্লেষণ করা যায়নি। পরে আবার চেষ্টা করুন।" }
+                            messages = messages + AssistantMessage(answer, false)
                             input = ""
                         }
                     }, enabled = input.isNotBlank()) { Text("➤") }
