@@ -30,8 +30,8 @@ object EvidenceFrameIntegrity {
     }
 
     fun isSafeArchiveEntryName(name: String): Boolean {
-        if (name.isBlank() || name.startsWith("/") || name.startsWith("\\\\")) return false
-        if (name.contains('\\u0000') || name.contains('\\\\')) return false
+        if (name.isBlank() || name.startsWith("/") || name.startsWith("\\")) return false
+        if (name.contains('\u0000') || name.contains('\\')) return false
         val segments = name.split('/')
         return segments.none { it.isBlank() || it == "." || it == ".." } &&
             !Regex("^[A-Za-z]:").containsMatchIn(name)
