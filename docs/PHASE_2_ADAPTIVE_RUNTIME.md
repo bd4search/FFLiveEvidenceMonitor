@@ -23,11 +23,11 @@ This phase adds a deterministic resource policy for future on-device, read-only 
 ## Not yet implemented in Phase 2
 
 - Model packaging, model selection, or inference execution.
-- Runtime integration into the capture pipeline.
+- Direct control of the MediaProjection capture pipeline; current integration records the live plan with diagnostic snapshots, but the sampler still uses its fixed bounded capture settings.
 - Persistent model cache or download manager.
 - Voice coach, chat reasoning, or new vision/OCR features.
 - Device-specific performance claims.
 
-## Verification
+## Runtime integration status\n\nThe diagnostic action now samples available RAM, Android low-RAM classification, thermal status, battery percentage, and app-private free storage. It computes a fresh plan and persists the selected tier, frame limit, interval, concurrency limit, and vision-allowed flag as evidence metrics. This is a real Android runtime integration for diagnostics, not yet an enforcement layer for the screen sampler.\n\n## Verification
 
 CI runs the JVM unit tests and Android debug build. Physical-device validation is deferred until the complete app is ready, consistent with the no-intermediate-APK-install requirement.
