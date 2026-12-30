@@ -9,6 +9,7 @@ import android.content.Context
 import android.view.Choreographer
 import android.os.BatteryManager
 import android.os.Bundle
+import android.provider.Settings
 import android.os.SystemClock
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -99,7 +100,28 @@ class MainActivity : ComponentActivity() {
                 ).show()
             }
         }
-        renderDashboard()
+        setContent {
+            AI4FFbdAssistantScreen(
+                onTrain = {
+                    AlertDialog.Builder(this)
+                        .setTitle("Train AI")
+                        .setMessage("Training uses only evidence you explicitly provide or approve. Screen capture requires Android's separate consent. No microphone or game-control access is used.")
+                        .setPositiveButton("Continue") { _, _ -> requestScreenCaptureConsent() }
+                        .setNegativeButton("Not now", null)
+                        .show()
+                },
+                onEnableFloating = {
+                    if (AssistantOverlayPermission.isGranted(this)) {
+                        if (!AssistantOverlayPermission.start(this)) {
+                            Toast.makeText(this, "Could not start floating assistant", Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        startActivity(AssistantOverlayPermission.settingsIntent(this))
+                    }
+                },
+                onOpenEvidence = { showExpertCoachWorkspace() }
+            )
+        }
         if (sessionClock.isRunning) {
             sessionStatus.text = "Session active • Timer preserved"
             sessionButton.text = "Stop session"
