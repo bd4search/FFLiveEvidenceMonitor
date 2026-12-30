@@ -25,7 +25,7 @@ class SensitivityOcrParserTest {
     }
 
     @Test fun omitsDuplicateLabelsAsAmbiguous() {
-        val parsed = SensitivityOcrParser.parse("General 95\\nGeneral 90\\nRed Dot 80")
+        val parsed = SensitivityOcrParser.parse("General 95\nGeneral 90\nRed Dot 80")
         assertEquals(listOf("red_dot"), parsed.map { it.key })
     }
 
