@@ -106,7 +106,10 @@ class MainActivity : ComponentActivity() {
                     AlertDialog.Builder(this)
                         .setTitle("Train AI")
                         .setMessage("Training uses only evidence you explicitly provide or approve. Screen capture requires Android's separate consent. No microphone or game-control access is used.")
-                        .setPositiveButton("Continue") { _, _ -> requestScreenCaptureConsent() }
+                        .setPositiveButton("Continue") { _, _ ->
+                            if (!sessionClock.isRunning) toggleSession()
+                            requestScreenCaptureConsent()
+                        }
                         .setNegativeButton("Not now", null)
                         .show()
                 },
