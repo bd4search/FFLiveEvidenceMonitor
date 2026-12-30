@@ -40,6 +40,7 @@ The app does not read Free Fire private memory/files, modify the game, inject to
 GitHub Actions runs unit tests and assembles a debug APK. CI success does not prove physical-device compatibility or model accuracy. The stable application ID is retained; in-place upgrades still require the same signing identity and validated database migrations.
 
 See:
+- docs/MASTER_PHASE_ROADMAP.md — controlling nine-phase delivery plan
 - docs/AI_ESPORTS_COACH_BLUEPRINT.md
 - docs/ARCHITECTURE.md
 - docs/ROADMAP.md
