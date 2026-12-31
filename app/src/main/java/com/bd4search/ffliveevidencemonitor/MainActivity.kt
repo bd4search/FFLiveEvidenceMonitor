@@ -549,10 +549,17 @@ class MainActivity : ComponentActivity() {
                     })
                 }
                 val preferences = getSharedPreferences("ai4ffbd_hud_annotations", Context.MODE_PRIVATE)
-                val saved = runCatching { org.json.JSONArray(preferences.getString("annotations", "[]") ?: "[]") }
-                    .getOrElse { org.json.JSONArray() }
-                saved.put(payload)
-                preferences.edit().putString("annotations", saved.toString()).apply()
+                val current = preferences.getString("annotations", "[]") ?: "[]"
+                val updated = runCatching {
+                    HudAnnotationArchive.append(current, payload.toString())
+                }.getOrElse { error ->
+                    Toast.makeText(this, "Could not save annotations: ${error.localizedMessage ?: "invalid archive"}", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                if (!preferences.edit().putString("annotations", updated).commit()) {
+                    Toast.makeText(this, "Storage write failed. No annotation was saved.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 Toast.makeText(this, "Saved ${savedRegions.size} HUD control region(s) locally", Toast.LENGTH_LONG).show()
                 dialog.dismiss()
             }
