@@ -41,9 +41,9 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
-        unitTests.all {
+        unitTests.all { testTask ->
             // Robolectric downloads android-all at test runtime, outside Gradle resolution.
-            systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            testTask.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         }
     }
 }
