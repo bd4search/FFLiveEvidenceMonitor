@@ -31,11 +31,12 @@ AI4FFbd is a local-first, read-only Android evidence coach. It may inspect user-
 - Evidence: `docs/PHASE_2_ADAPTIVE_RUNTIME.md`.
 
 ## Phase 3 — Vision and Evidence Engine
-**Status: partially implemented; not complete.**
+**Status: implementation deliverables complete; automated CI and final physical-device acceptance remain gates.**
 - User-selected screenshot import and bundled offline OCR.
 - Conservative OCR candidate extraction and ambiguity rejection.
 - User review/edit/range confirmation before local profile save.
-- Next: evidence provenance for every frame, multi-control annotation, robust import/error lifecycle, frame review UI, and calibrated visual model evaluation.
+- Implemented: evidence provenance for OCR candidates and HUD annotation archives, multi-control annotation, screenshot review UI, bounded import/fingerprint reads, surfaced import/OCR/storage failures, and acceptance tests.
+- Remaining gate: verify OCR/annotation quality and import-provider behaviour on the final Redmi Note 12 5G release candidate. No calibrated gameplay vision model is claimed in Phase 3; model-backed visual understanding belongs to Phase 4/5 integration.
 - Evidence: `docs/PHASE_3_EVIDENCE_UNDERSTANDING.md`.
 
 ## Phase 4 — AI Training Orchestrator
