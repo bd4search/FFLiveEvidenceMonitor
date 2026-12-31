@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,8 +25,8 @@ fun AI4FFbdAssistantScreen(
     onOpenEvidence: () -> Unit,
     onAsk: (String) -> String
 ) {
-    var input by remember { mutableStateOf("") }
-    var messages by remember {
+    var input by rememberSaveable { mutableStateOf("") }
+    var messages by rememberSaveable {
         mutableStateOf(listOf(AssistantMessage("আমি AI4FFbd। আপনার অনুমোদিত evidence ও app-এর তথ্য বুঝে সাহায্য করব। কী জানতে চান?", false)))
     }
     val navy = Color(0xFF07131D)
@@ -69,10 +70,10 @@ fun AI4FFbdAssistantScreen(
                     Button(onClick = {
                         val question = input.trim()
                         if (question.isNotEmpty()) {
-                            messages = messages + AssistantMessage(question, true)
+                            messages = (messages + AssistantMessage(question, true)).takeLast(80)
                             val answer = runCatching { onAsk(question) }
                                 .getOrElse { "এই প্রশ্নটি বিশ্লেষণ করা যায়নি। পরে আবার চেষ্টা করুন।" }
-                            messages = messages + AssistantMessage(answer, false)
+                            messages = (messages + AssistantMessage(answer, false)).takeLast(80)
                             input = ""
                         }
                     }, enabled = input.isNotBlank()) { Text("➤") }
