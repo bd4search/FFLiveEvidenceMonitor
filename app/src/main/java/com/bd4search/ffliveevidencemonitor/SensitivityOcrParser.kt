@@ -29,16 +29,21 @@ object SensitivityOcrParser {
         val byKey = linkedMapOf<String, MutableList<OcrSettingCandidate>>()
         text.lineSequence().forEach { raw ->
             val line = raw.trim()
-            val matched = labels.firstOrNull { (_, regex) -> regex.containsMatchIn(line) } ?: return@forEach
-            val labelMatch = matched.second.find(line) ?: return@forEach
-            // Read the first number after the label. A trailing UI maximum must
-            // never be mistaken for the displayed current value.
-            val value = number.find(line.substring(labelMatch.range.last + 1))
-                ?.groupValues?.get(1)?.toIntOrNull() ?: return@forEach
-            if (value !in 0..200) return@forEach
-            byKey.getOrPut(matched.first) { mutableListOf() } += OcrSettingCandidate(
-                matched.first, value, raw.trim(), CandidateConfidence.REVIEW_REQUIRED
-            )
+            val matches = labels.flatMap { (key, regex) ->
+                regex.findAll(line).map { match -> Triple(key, match.range.first, match.range.last + 1) }
+            }.sortedBy { it.second }
+            matches.forEachIndexed { index, (key, _, valueStart) ->
+                val valueEnd = matches.getOrNull(index + 1)?.second ?: line.length
+                if (valueStart > valueEnd) return@forEachIndexed
+                // Limit numeric extraction to this label's segment so the next
+                // setting's value cannot be assigned to the preceding label.
+                val value = number.find(line.substring(valueStart, valueEnd))
+                    ?.groupValues?.get(1)?.toIntOrNull() ?: return@forEachIndexed
+                if (value !in 0..200) return@forEachIndexed
+                byKey.getOrPut(key) { mutableListOf() } += OcrSettingCandidate(
+                    key, value, raw.trim(), CandidateConfidence.REVIEW_REQUIRED
+                )
+            }
         }
         return byKey.values.filter { it.size == 1 }.map { it.single() }
     }
