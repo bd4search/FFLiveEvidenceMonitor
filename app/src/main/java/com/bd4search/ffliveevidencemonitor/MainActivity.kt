@@ -452,8 +452,17 @@ class MainActivity : ComponentActivity() {
 
     private fun openHudAnnotation(uri: android.net.Uri) {
         val bitmap = try {
-            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                ?: throw IllegalArgumentException("Unable to open screenshot")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                ?: throw IllegalArgumentException("Unable to inspect screenshot")
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported or invalid screenshot" }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600 && sample <= (1 shl 29)) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                ?: throw IllegalArgumentException("Unable to decode screenshot")
         } catch (error: Exception) {
             Toast.makeText(this, "Could not open HUD screenshot: ${error.localizedMessage ?: "invalid image"}", Toast.LENGTH_LONG).show()
             return
