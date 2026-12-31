@@ -455,7 +455,7 @@ class MainActivity : ComponentActivity() {
             contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
                 ?: throw IllegalArgumentException("Unable to open screenshot")
         } catch (error: Exception) {
-            Toast.makeText(this, "Could not open HUD screenshot: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Could not open HUD screenshot: ${error.localizedMessage ?: "invalid image"}", Toast.LENGTH_LONG).show()
             return
         }
         if (bitmap == null) {
@@ -463,82 +463,98 @@ class MainActivity : ComponentActivity() {
             return
         }
         val digest = try {
-            java.security.MessageDigest.getInstance("SHA-256").digest(
-                contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalArgumentException("Unable to fingerprint screenshot")
-            ).joinToString("") { "%02x".format(it) }
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            contentResolver.openInputStream(uri)?.use { input ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count > 0) md.update(buffer, 0, count)
+                }
+            } ?: throw IllegalArgumentException("Unable to fingerprint screenshot")
+            md.digest().joinToString("") { "%02x".format(it) }
         } catch (error: Exception) {
             bitmap.recycle()
-            Toast.makeText(this, "Screenshot fingerprint failed", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Screenshot fingerprint failed: ${error.localizedMessage ?: "read error"}", Toast.LENGTH_LONG).show()
             return
         }
         val annotationView = HudAnnotationView(this, bitmap)
         val controlLabels = listOf("Fire Button", "Joystick", "Scope Button", "Jump Button", "Crouch Button", "Prone Button", "Other")
         val controlPicker = android.widget.Spinner(this).apply {
-            adapter = android.widget.ArrayAdapter(
-                this@MainActivity, android.R.layout.simple_spinner_dropdown_item, controlLabels
-            )
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, controlLabels)
         }
+        val savedRegions = mutableListOf<Pair<String, NormalizedHudRect>>()
+        val status = TextView(this).apply { text = "No regions added yet."; textSize = 12f }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 8, 16, 8)
-            addView(TextView(this@MainActivity).apply { text = "Control to annotate"; textSize = 13f })
+            addView(TextView(this@MainActivity).apply { text = "Select a visible control, draw its region, then tap Add region."; textSize = 13f })
             addView(controlPicker, matchWrap())
             addView(annotationView, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.42f).toInt()
+                ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.40f).toInt()
             ))
+            addView(status, matchWrap())
             addView(TextView(this@MainActivity).apply {
-                text = "Drag across the selected visible control to mark its bounding box. This records screen geometry only; it does not read or control game touches."
-                textSize = 13f
-                setPadding(0, 10, 0, 4)
-            })
+                text = "Geometry is stored only as screenshot annotations. It does not read or control gameplay touches."
+                textSize = 12f
+            }, matchWrap())
         }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("HUD Fire Button annotation")
-            .setView(content)
+        val dialog = AlertDialog.Builder(this).setTitle("Review HUD screenshot")
+            .setView(ScrollView(this).apply { addView(content) })
             .setNegativeButton("Cancel") { _, _ -> bitmap.recycle() }
-            .setNeutralButton("Clear", null)
-            .setPositiveButton("Save annotation", null)
-            .create()
+            .setNeutralButton("Add region", null)
+            .setPositiveButton("Save all regions", null).create()
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { annotationView.clearSelection() }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 val rect = annotationView.normalizedSelection()
                 if (rect == null) {
-                    Toast.makeText(this, "Draw a Fire Button region before saving", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Draw a valid region first", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                val json = org.json.JSONObject().apply {
-                    put("schema_version", 1)
+                val label = controlLabels[controlPicker.selectedItemPosition]
+                if (savedRegions.any { it.first == label }) {
+                    Toast.makeText(this, "This control already has a region. Choose another control.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                savedRegions += label to rect
+                status.text = savedRegions.joinToString("\n") { (name, box) ->
+                    "$name: %.3f, %.3f – %.3f, %.3f".format(Locale.US, box.left, box.top, box.right, box.bottom)
+                }
+                annotationView.clearSelection()
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (savedRegions.isEmpty()) {
+                    Toast.makeText(this, "Add at least one control region", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val payload = org.json.JSONObject().apply {
+                    put("schema_version", 2)
                     put("kind", "user_annotated_hud_control_bounds")
-                    put("control_label", controlLabels[controlPicker.selectedItemPosition])
                     put("source_sha256", digest)
                     put("image_width_px", bitmap.width)
                     put("image_height_px", bitmap.height)
-                    put("left", rect.left)
-                    put("top", rect.top)
-                    put("right", rect.right)
-                    put("bottom", rect.bottom)
                     put("saved_at_utc_ms", System.currentTimeMillis())
                     put("review_required", true)
+                    put("regions", org.json.JSONArray().apply {
+                        savedRegions.forEach { (label, rect) ->
+                            put(org.json.JSONObject().apply {
+                                put("control_label", label)
+                                put("left", rect.left); put("top", rect.top)
+                                put("right", rect.right); put("bottom", rect.bottom)
+                            })
+                        }
+                    })
                 }
                 val preferences = getSharedPreferences("ai4ffbd_hud_annotations", Context.MODE_PRIVATE)
-                val saved = runCatching {
-                    org.json.JSONArray(preferences.getString("annotations", "[]") ?: "[]")
-                }.getOrElse { org.json.JSONArray() }
-                saved.put(json)
-                preferences.edit()
-                    .putString("annotations", saved.toString())
-                    .putString("latest_fire_button_annotation", json.toString())
-                    .apply()
-                Toast.makeText(this, "${controlLabels[controlPicker.selectedItemPosition]} annotation saved locally (${saved.length()} total)", Toast.LENGTH_LONG).show()
-                bitmap.recycle()
+                val saved = runCatching { org.json.JSONArray(preferences.getString("annotations", "[]") ?: "[]") }
+                    .getOrElse { org.json.JSONArray() }
+                saved.put(payload)
+                preferences.edit().putString("annotations", saved.toString()).apply()
+                Toast.makeText(this, "Saved ${savedRegions.size} HUD control region(s) locally", Toast.LENGTH_LONG).show()
                 dialog.dismiss()
             }
         }
-        dialog.setOnDismissListener {
-            if (!bitmap.isRecycled) bitmap.recycle()
-        }
+        dialog.setOnDismissListener { if (!bitmap.isRecycled) bitmap.recycle() }
         dialog.show()
     }
 
