@@ -47,14 +47,14 @@ AI4FFbd is a local-first, read-only Android evidence coach. It may inspect user-
 - No on-device self-training claims until a real training pipeline and evaluation exist.
 
 ## Phase 5 — AI Coach and Bengali Voice
-**Status: not started.**
+**Status: deterministic offline chat foundation implemented; optional Bengali TTS output added, but voice input and model-backed reasoning remain open.**
 - Evidence-grounded chat with Bengali/Banglish/English responses.
 - Separate observations, user reports, hypotheses and unknowns.
 - Optional voice input/output only after explicit permission and visible controls.
 - Offline fallback and clear model availability status.
 
 ## Phase 6 — Reports and Intelligence
-**Status: foundations exist; integrated feature set not complete.**
+**Status: partially integrated; session history and shareable reports are available, with evidence IDs/source/method provenance in report output. Profile history and comparisons exist; confidence calibration, broader linked report views and retention UX remain open.**
 - Evidence-linked session reports, profile history and comparisons.
 - Confidence, limitations and missing-evidence explanations.
 - User-controlled export, retention and deletion.
