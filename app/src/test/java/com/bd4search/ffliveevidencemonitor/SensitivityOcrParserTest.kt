@@ -42,6 +42,15 @@ class SensitivityOcrParserTest {
         assertTrue(SensitivityOcrParser.parse("General abc95").isEmpty())
     }
 
+    @Test fun acceptsValuesOutsideLegacyDefaultRangeForUserSuppliedUiValidation() {
+        val parsed = SensitivityOcrParser.parse("General 999")
+        assertEquals(999, parsed.single().value)
+    }
+
+    @Test fun rejectsValuesBeyondSupportedNumericTokenSize() {
+        assertTrue(SensitivityOcrParser.parse("General 10000").isEmpty())
+    }
+
     @Test fun acceptsZeroAndMaximumBoundary() {
         val parsed = SensitivityOcrParser.parse("General 0\nRed Dot 200")
         assertEquals(listOf(0, 200), parsed.map { it.value })
