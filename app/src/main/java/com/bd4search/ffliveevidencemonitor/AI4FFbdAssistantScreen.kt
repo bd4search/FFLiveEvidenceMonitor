@@ -26,7 +26,11 @@ fun AI4FFbdAssistantScreen(
     onAsk: (String) -> String
 ) {
     var input by rememberSaveable { mutableStateOf("") }
-    var messages by rememberSaveable {
+    val messageSaver = androidx.compose.runtime.saveable.listSaver<List<AssistantMessage>, Any>(
+        save = { messages -> messages.flatMap { listOf(it.text, it.fromUser) } },
+        restore = { saved -> saved.chunked(2).map { AssistantMessage(it[0] as String, it[1] as Boolean) } }
+    )
+    var messages by rememberSaveable(stateSaver = messageSaver) {
         mutableStateOf(listOf(AssistantMessage("আমি AI4FFbd। আপনার অনুমোদিত evidence ও app-এর তথ্য বুঝে সাহায্য করব। কী জানতে চান?", false)))
     }
     val navy = Color(0xFF07131D)
