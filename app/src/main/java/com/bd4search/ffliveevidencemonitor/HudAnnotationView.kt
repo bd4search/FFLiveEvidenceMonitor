@@ -59,7 +59,6 @@ class HudAnnotationView(
         if (hasSelection) {
             val selected = selectionRect()
             canvas.drawRect(imageRect, shadePaint)
-            canvas.drawBitmap(bitmap, null, imageRect, imagePaint)
             canvas.drawRect(selected, fillPaint)
             canvas.drawRect(selected, borderPaint)
         }
