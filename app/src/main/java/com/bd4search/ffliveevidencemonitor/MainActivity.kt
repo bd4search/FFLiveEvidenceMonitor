@@ -688,12 +688,12 @@ class MainActivity : ComponentActivity() {
             listOf("Free Fire", "Free Fire MAX")
         )
         form.addView(editionSpinner, matchWrap())
-        addLabel("Check every OCR value and range against your original game settings. Nothing is saved until you press Save.")
+        addLabel("Check every OCR value against the screenshot. Enter the minimum and maximum exactly as shown in your own game UI; no universal range is assumed. Nothing is saved until you press Save.")
         val rows = candidates.map { candidate ->
             addLabel(candidate.key.replace('_', ' ').uppercase(Locale.ROOT))
             val value = addField("Value", candidate.value.toString())
-            val minimum = addField("Minimum shown by game", "0")
-            val maximum = addField("Maximum shown by game", "200")
+            val minimum = addField("Minimum shown by game (enter from your game UI)", "")
+            val maximum = addField("Maximum shown by game (enter from your game UI)", "")
             Triple(candidate, value, Pair(minimum, maximum))
         }
         addLabel("Optional notes")
