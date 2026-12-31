@@ -451,11 +451,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openHudAnnotation(uri: android.net.Uri) {
+        var sourceWidth = 0
+        var sourceHeight = 0
         val bitmap = try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 ?: throw IllegalArgumentException("Unable to inspect screenshot")
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported or invalid screenshot" }
+            sourceWidth = bounds.outWidth
+            sourceHeight = bounds.outHeight
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600 && sample <= (1 shl 29)) {
                 sample *= 2
@@ -543,8 +547,9 @@ class MainActivity : ComponentActivity() {
                     put("schema_version", 2)
                     put("kind", "user_annotated_hud_control_bounds")
                     put("source_sha256", digest)
-                    put("image_width_px", bitmap.width)
-                    put("image_height_px", bitmap.height)
+                    // Store original source dimensions, not the downsampled preview size.
+                    put("image_width_px", sourceWidth)
+                    put("image_height_px", sourceHeight)
                     put("saved_at_utc_ms", System.currentTimeMillis())
                     put("review_required", true)
                     put("regions", org.json.JSONArray().apply {
@@ -729,6 +734,9 @@ class MainActivity : ComponentActivity() {
                         notes = buildString {
                             append("OCR screenshot reviewed and confirmed by user.")
                             append("\\nScreenshot SHA-256: ").append(screenshotSha256)
+                            append("\\nOCR engine: Google ML Kit bundled Latin recognizer")
+                            append("\\nOCR candidate count: ").append(candidates.size)
+                            append("\\nOCR review: user-edited/confirmed before local save")
                             notes.text.toString().trim().takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
                             append("\nOCR source text (truncated): ")
                             append(recognizedText.take(1200))
