@@ -40,12 +40,11 @@ AI4FFbd is a local-first, read-only Android evidence coach. It may inspect user-
 - Evidence: `docs/PHASE_3_EVIDENCE_UNDERSTANDING.md`.
 
 ## Phase 4 — AI Training Orchestrator
-**Status: not started.**
-- Dataset manifest, consent/provenance tracking, label schema and versioning.
-- Device-aware model packaging and inference compatibility checks.
-- Reproducible training/evaluation pipeline using only appropriately consented, reviewed data.
-- Held-out evaluation by device/session and documented model card.
-- No on-device self-training claims until a real training pipeline and evaluation exist.
+**Status: model manifest and device-readiness foundation implemented; no model, training pipeline, or inference executor is claimed. CI and integration acceptance pending.**
+- Added a typed local model manifest contract with semantic version, SHA-256, size, input dimensions, label and Android API validation.
+- Added an explicit readiness gate for user consent, severe thermal pause, Android API compatibility, available memory and free storage.
+- The readiness result explicitly requires integrity/runtime verification before execution; it does not download, train, or execute models.
+- Remaining: consented dataset provenance/label records, artifact hash verification at load time, supported runtime adapter, held-out evaluation, model card, and physical-device performance validation.
 
 ## Phase 5 — AI Coach and Bengali Voice
 **Status: deterministic offline chat foundation implemented; optional Bengali TTS output added, but voice input and model-backed reasoning remain open.**
