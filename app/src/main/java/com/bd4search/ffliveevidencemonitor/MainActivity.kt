@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
                         startActivity(AssistantOverlayPermission.settingsIntent(this))
                     }
                 },
-                onOpenEvidence = { showExpertCoachWorkspace() },
+                onOpenEvidence = { showEvidenceReports() },
                 onAsk = { question -> answerAssistantQuestion(question) }
             )
         }
@@ -657,6 +657,65 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshCoachUi() {
         uiRevision++
+    }
+
+    /**
+     * Displays reports from saved local sessions. Sharing is user-triggered and
+     * uses Android's chooser; no evidence is uploaded automatically.
+     */
+    private fun showEvidenceReports() {
+        val sessions = evidenceDatabase.sessionSummaries()
+        if (sessions.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Evidence & Reports")
+                .setMessage("এখনো কোনো saved diagnostic session নেই। Train AI থেকে session শুরু করলে এখানে report পাওয়া যাবে।")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val labels = sessions.map { session ->
+            val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                .format(Date(session.startedAtUtcMs))
+            "$date • ${session.state} • ${session.recordCount} records"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Evidence history")
+            .setItems(labels) { _, index ->
+                val session = sessions[index]
+                val report = EvidenceReportBuilder.build(
+                    session,
+                    evidenceDatabase.recordsForSession(session.sessionId)
+                ).toMarkdown()
+                val content = TextView(this).apply {
+                    text = report
+                    textSize = 13f
+                    setPadding(24, 16, 24, 16)
+                    setTextIsSelectable(true)
+                }
+                val scroll = ScrollView(this).apply { addView(content) }
+                AlertDialog.Builder(this)
+                    .setTitle("Diagnostic report")
+                    .setView(scroll)
+                    .setNeutralButton("Copy") { _, _ ->
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("AI4FFbd diagnostic report", report))
+                        Toast.makeText(this, "Report copied", Toast.LENGTH_SHORT).show()
+                    }
+                    .setPositiveButton("Share") { _, _ ->
+                        startActivity(Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/markdown"
+                                putExtra(Intent.EXTRA_TEXT, report)
+                                putExtra(Intent.EXTRA_SUBJECT, "AI4FFbd Diagnostic Report")
+                            },
+                            "Share diagnostic report"
+                        ))
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     /**
