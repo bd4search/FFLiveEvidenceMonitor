@@ -191,10 +191,13 @@ class ScreenEvidenceService : Service() {
                     if (outputBitmap !== cropped) outputBitmap.recycle()
                 }
                 val fileSize = file.length()
-                if (fileSize > 0L && savedBytes + fileSize <= MAX_TOTAL_BYTES) {
-                    savedFrames++
-                    savedBytes += fileSize
+                if (fileSize > 0L && savedBytes + fileSize <= MAX_TOTAL_BYTES &&
+                    EvidenceFrameIntegrity.isInsidePrivateRoot(filesDir, file)
+                ) {
                     try {
+                        // Persist a content fingerprint beside the private relative path.
+                        // This detects later file changes; it is not a claim of source authenticity.
+                        val digest = EvidenceFrameIntegrity.sha256(file)
                         EvidenceDatabase(this).use { db ->
                             db.insert(EvidenceRecord(
                                 evidenceId = UUID.randomUUID().toString(),
@@ -206,13 +209,13 @@ class ScreenEvidenceService : Service() {
                                 value = file.relativeTo(filesDir).path,
                                 unit = "private_jpeg",
                                 status = EvidenceStatus.OK,
-                                method = "MediaProjection + ImageReader; 1 frame/sec; JPEG"
+                                method = "MediaProjection + ImageReader; JPEG; sha256=$digest; bytes=$fileSize; width=undefined; height=undefined"
                             ))
                         }
+                        savedFrames++
+                        savedBytes += fileSize
                     } catch (_: Exception) {
                         file.delete()
-                        savedFrames = (savedFrames - 1).coerceAtLeast(0)
-                        savedBytes = (savedBytes - fileSize).coerceAtLeast(0L)
                     }
                 } else {
                     file.delete()
