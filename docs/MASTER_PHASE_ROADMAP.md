@@ -40,11 +40,14 @@ AI4FFbd is a local-first, read-only Android evidence coach. It may inspect user-
 - Evidence: `docs/PHASE_3_EVIDENCE_UNDERSTANDING.md`.
 
 ## Phase 4 — AI Training Orchestrator
-**Status: model manifest and device-readiness foundation implemented; no model, training pipeline, or inference executor is claimed. CI and integration acceptance pending.**
-- Added a typed local model manifest contract with semantic version, SHA-256, size, input dimensions, label and Android API validation.
-- Added an explicit readiness gate for user consent, severe thermal pause, Android API compatibility, available memory and free storage.
-- The readiness result explicitly requires integrity/runtime verification before execution; it does not download, train, or execute models.
-- Remaining: consented dataset provenance/label records, artifact hash verification at load time, supported runtime adapter, held-out evaluation, model card, and physical-device performance validation.
+**Status: implementation expanded and automated tests added; Phase 4 remains OPEN because no real trained model artifact or consented labelled dataset is present, and physical-device runtime validation is pending.**
+- Typed manifest and resource-readiness contract for consent, thermal, API, memory and storage gates.
+- Bounded streaming artifact size/SHA-256 verification; verified app-private copy is opened by the TensorFlow Lite CPU adapter.
+- Dataset metadata validation for consent, source hash, declared labels, annotation provenance, duplicate prevention and train/validation/test split presence.
+- Held-out evaluator reports accuracy, per-class precision/recall/F1 and macro metrics, and rejects missing test classes.
+- Inference orchestrator re-checks consent/resource/thermal gates, validates output labels/confidences, and owns runtime cleanup.
+- Evidence: `docs/PHASE_4_AI_TRAINING_ORCHESTRATOR.md`.
+- Remaining hard blockers: create/approve a real consented labelled dataset, train and deliver a real model, publish a model card with genuine held-out metrics, verify preprocessing/model compatibility, and measure runtime latency/memory/thermal behaviour on Redmi Note 12 5G. Unit-test fakes are not model evidence.
 
 ## Phase 5 — AI Coach and Bengali Voice
 **Status: deterministic offline chat foundation implemented; optional Bengali TTS output added, but voice input and model-backed reasoning remain open.**
