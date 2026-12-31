@@ -23,7 +23,8 @@ fun AI4FFbdAssistantScreen(
     onTrain: () -> Unit,
     onEnableFloating: () -> Unit,
     onOpenEvidence: () -> Unit,
-    onAsk: (String) -> String
+    onAsk: (String) -> String,
+    onSpeak: (String) -> Unit
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     val messageSaver = androidx.compose.runtime.saveable.listSaver<List<AssistantMessage>, Any>(
@@ -64,7 +65,14 @@ fun AI4FFbdAssistantScreen(
                     items(messages) { message ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
                             Surface(color = if (message.fromUser) Color(0xFF17445A) else panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.widthIn(max = 310.dp)) {
-                                Text(message.text, color = Color.White, modifier = Modifier.padding(12.dp), fontSize = 14.sp)
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(message.text, color = Color.White, fontSize = 14.sp)
+                                    if (!message.fromUser) {
+                                        TextButton(onClick = { onSpeak(message.text) }, contentPadding = PaddingValues(0.dp)) {
+                                            Text("শুনুন", color = cyan, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
