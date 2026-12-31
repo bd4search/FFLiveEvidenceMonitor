@@ -28,6 +28,8 @@ class EvidenceReportBuilderTest {
         assertEquals(1_100L, report.firstRecordUtcMs)
         assertEquals(1_500L, report.lastRecordUtcMs)
         assertEquals(listOf("16.5 ms"), report.metrics["app.frame.average_ms"])
+        assertTrue(report.evidenceDetails.first().contains("ID a"))
+        assertTrue(report.evidenceDetails.first().contains("APP_DIAGNOSTIC"))
         assertFalse(report.metrics.containsKey("device.thermal.status"))
     }
 
@@ -40,6 +42,7 @@ class EvidenceReportBuilderTest {
         assertTrue(markdown.contains("No metric records were available"))
         assertTrue(markdown.contains("does not prove game FPS"))
         assertTrue(markdown.contains("Missing or unavailable readings must not be treated as zero."))
+        assertTrue(markdown.contains("Evidence provenance"))
     }
 
     @Test(expected = IllegalArgumentException::class)
