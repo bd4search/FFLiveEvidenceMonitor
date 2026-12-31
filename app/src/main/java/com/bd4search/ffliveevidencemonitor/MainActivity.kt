@@ -476,16 +476,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val digest = try {
-            val md = java.security.MessageDigest.getInstance("SHA-256")
-            contentResolver.openInputStream(uri)?.use { input ->
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (count > 0) md.update(buffer, 0, count)
-                }
-            } ?: throw IllegalArgumentException("Unable to fingerprint screenshot")
-            md.digest().joinToString("") { "%02x".format(it) }
+            fingerprintScreenshot(uri)
         } catch (error: Exception) {
             bitmap.recycle()
             Toast.makeText(this, "Screenshot fingerprint failed: ${error.localizedMessage ?: "read error"}", Toast.LENGTH_LONG).show()
@@ -582,20 +573,34 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
 
+    /**
+     * Fingerprints a user-selected image with a strict compressed-input bound.
+     * This prevents a provider from streaming an unexpectedly large file forever.
+     */
+    private fun fingerprintScreenshot(uri: android.net.Uri): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IllegalArgumentException("Unable to read selected screenshot")
+        var totalBytes = 0L
+        input.use { stream ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                totalBytes += count
+                require(totalBytes <= MAX_SCREENSHOT_IMPORT_BYTES) {
+                    "Screenshot exceeds the 20 MiB import limit"
+                }
+                if (count > 0) digest.update(buffer, 0, count)
+            }
+        }
+        require(totalBytes > 0L) { "Selected screenshot is empty" }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
     private fun scanSensitivityScreenshot(uri: android.net.Uri) {
         val screenshotSha256 = runCatching {
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
-            val input = contentResolver.openInputStream(uri)
-                ?: error("Unable to read selected screenshot")
-            input.use { stream ->
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    val count = stream.read(buffer)
-                    if (count < 0) break
-                    if (count > 0) digest.update(buffer, 0, count)
-                }
-            }
-            digest.digest().joinToString("") { "%02x".format(it) }
+            fingerprintScreenshot(uri)
         }.getOrElse { error ->
             if (!isFinishing && !isDestroyed) {
                 Toast.makeText(this, "Unable to fingerprint screenshot: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
@@ -1682,6 +1687,7 @@ class MainActivity : ComponentActivity() {
         private const val REQUEST_IMPORT_PROFILE = 4105
         private const val REQUEST_EXPORT_PROFILE = 4106
         private const val MAX_PROFILE_IMPORT_CHARS = 262144
+        private const val MAX_SCREENSHOT_IMPORT_BYTES = 20L * 1024L * 1024L
     }
 
     private fun String?.orUnknown(): String =
