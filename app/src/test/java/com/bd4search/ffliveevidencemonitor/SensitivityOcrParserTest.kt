@@ -14,9 +14,10 @@ class SensitivityOcrParserTest {
         assertTrue(parsed.all { it.confidence == CandidateConfidence.REVIEW_REQUIRED })
     }
 
-    @Test fun ignoresUnknownLabelsAndOutOfRangeValues() {
+    @Test fun ignoresUnknownLabelsAndPreservesNumericCandidateForUiRangeReview() {
         val parsed = SensitivityOcrParser.parse("Unknown 99\nGeneral 999\nRed Dot 45")
-        assertEquals(listOf("red_dot"), parsed.map { it.key })
+        assertEquals(listOf("general", "red_dot"), parsed.map { it.key })
+        assertEquals(listOf(999, 45), parsed.map { it.value })
     }
 
     @Test fun usesFirstValueAfterLabelNotTrailingUiMaximum() {
