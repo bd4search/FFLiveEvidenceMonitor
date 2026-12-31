@@ -47,6 +47,24 @@ class SensitivityOcrParserTest {
         assertEquals(listOf(0, 200), parsed.map { it.value })
     }
 
+    @Test fun extractsMultipleSettingsFromOneOcrLineWithoutCrossAssigningValues() {
+        val parsed = SensitivityOcrParser.parse("General 95   Red Dot 80   2x Scope 70")
+        assertEquals(listOf("general", "red_dot", "2x_scope"), parsed.map { it.key })
+        assertEquals(listOf(95, 80, 70), parsed.map { it.value })
+    }
+
+    @Test fun keepsDuplicateLabelsAmbiguousEvenWhenTheyShareOneLine() {
+        val parsed = SensitivityOcrParser.parse("General 95 General 90 Red Dot 80")
+        assertEquals(listOf("red_dot"), parsed.map { it.key })
+        assertEquals(80, parsed.single().value)
+    }
+
+    @Test fun doesNotUseNextLabelValueWhenCurrentLabelHasNoValue() {
+        val parsed = SensitivityOcrParser.parse("General Red Dot 80")
+        assertEquals(listOf("red_dot"), parsed.map { it.key })
+        assertEquals(80, parsed.single().value)
+    }
+
     @Test fun retainsOriginalLineForHumanReview() {
         val source = "General: 95 / 200"
         assertEquals(source, SensitivityOcrParser.parse(source).single().sourceLine)
