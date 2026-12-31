@@ -23,7 +23,7 @@ object SensitivityOcrParser {
         "sniper_scope" to Regex("\\bsniper\\s*scope\\b", RegexOption.IGNORE_CASE),
         "free_look" to Regex("\\bfree\\s*look\\b", RegexOption.IGNORE_CASE)
     )
-    private val number = Regex("(?<![A-Za-z])([0-9]{1,3})(?![A-Za-z])")
+    private val number = Regex("(?<![A-Za-z0-9.\\-])([0-9]{1,3})(?![A-Za-z0-9.])")
 
     fun parse(text: String): List<OcrSettingCandidate> {
         val byKey = linkedMapOf<String, MutableList<OcrSettingCandidate>>()
