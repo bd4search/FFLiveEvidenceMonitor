@@ -122,3 +122,18 @@ class HudAnnotationView(
         min(startX, endX), min(startY, endY), max(startX, endX), max(startY, endY)
     )
 }
+
+
+/** Validated collection of user-labelled regions from one screenshot. */
+data class HudControlRegion(val label: String, val bounds: NormalizedHudRect)
+
+object HudAnnotationBatchValidator {
+    fun validate(regions: List<HudControlRegion>): List<String> = buildList {
+        if (regions.isEmpty()) add("At least one control region is required.")
+        if (regions.any { it.label.isBlank() }) add("Every control region needs a label.")
+        if (regions.any { !it.bounds.isValid() }) add("Every control region must have valid normalized bounds.")
+        val labels = regions.map { it.label.trim().lowercase() }
+        if (labels.distinct().size != labels.size) add("Control labels must be unique.")
+        if (regions.size > 32) add("A screenshot cannot contain more than 32 annotated regions.")
+    }
+}
