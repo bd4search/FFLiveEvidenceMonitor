@@ -51,6 +51,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     // Bundled on-device Latin text model; OCR works without a runtime model download.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // CPU-only local inference for explicitly consented, read-only evidence models.
+    implementation("org.tensorflow:tensorflow-lite:2.17.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
