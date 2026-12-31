@@ -43,3 +43,17 @@ Build an offline-first, evidence-grounded review pipeline that turns user-select
 ## Completion gates
 
 Phase 3 is complete only after the adapter and review flow are integrated, all JVM tests and Android build pass, and privacy/error paths are tested. Physical-device OCR quality remains a separate final validation item.
+
+
+## Final implementation hardening (2027-01-01)
+
+- OCR review no longer pre-fills a presumed 0–200 range. Minimum and maximum are blank and must be entered from the user's own game UI before the profile validator accepts the record.
+- Screenshot fingerprinting is shared by OCR and HUD annotation import and rejects empty files or inputs larger than 20 MiB before hashing completes.
+- Per-setting OCR source line and review-required confidence are retained in the profile model and portable JSON codec; screenshot SHA-256, recognizer identity, and review status are retained in profile notes.
+- HUD annotation batches support up to 32 uniquely labelled regions and persist atomically as a validated archive. Invalid JSON, schema, dimensions, hash, duplicate labels, bounds, and storage failures are surfaced without overwriting prior archive content.
+- Import cancellation is non-destructive; selected profile read/parse/validation/storage failures are surfaced to the user. OCR cancellation/failure and unsupported images do not create profiles.
+- Automated coverage includes parser boundaries and ambiguity, user-supplied device-specific ranges, provenance JSON round-trip, annotation batch limits, archive corruption, and profile validation.
+
+## Phase 3 acceptance status
+
+**Implementation deliverables: complete. Automated acceptance: pending the latest CI run. Physical-device acceptance: deferred to the final candidate by the project rule not to install intermediate APKs.** On-device OCR accuracy, image-provider edge cases, and annotation touch behaviour must still be exercised on the Redmi Note 12 5G before the phase can be marked fully accepted.
