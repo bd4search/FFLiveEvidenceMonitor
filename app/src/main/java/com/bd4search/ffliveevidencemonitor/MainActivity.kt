@@ -594,7 +594,7 @@ class MainActivity : ComponentActivity() {
                             .setMessage("No supported sensitivity labels were matched. You can enter settings manually.\n\nRecognized text:\n" + result.text.take(1800))
                             .setPositiveButton("OK", null).show()
                     } else {
-                        showOcrCandidateReview(candidates, result.text, screenshotSha256)
+                        showOcrCandidateReview(candidates, result.text, screenshotSha256, uri)
                     }
                 }
                 .addOnFailureListener { error ->
@@ -618,11 +618,28 @@ class MainActivity : ComponentActivity() {
     private fun showOcrCandidateReview(
         candidates: List<OcrSettingCandidate>,
         recognizedText: String,
-        screenshotSha256: String
+        screenshotSha256: String,
+        screenshotUri: android.net.Uri
     ) {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 8, 20, 8)
+        }
+        val previewBitmap = runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(screenshotUri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1200) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+            contentResolver.openInputStream(screenshotUri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        }.getOrNull()
+        previewBitmap?.let { preview ->
+            form.addView(ImageView(this).apply {
+                setImageBitmap(preview)
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Selected screenshot preview"
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.22f).toInt()))
         }
         fun addLabel(text: String) {
             form.addView(TextView(this).apply {
@@ -713,6 +730,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        dialog.setOnDismissListener { previewBitmap?.takeIf { !it.isRecycled }?.recycle() }
         dialog.show()
     }
     private var uiRevision by mutableIntStateOf(0)
