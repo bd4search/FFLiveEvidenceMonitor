@@ -18,6 +18,14 @@ class FreeFireSettingsProfileValidatorTest {
         assertTrue(FreeFireSettingsProfileValidator.validate(profile(listOf(NumericGameSetting("general", 35, 0, 100)))).isEmpty())
     }
 
+    @Test fun acceptsOcrValueWhenUserConfirmsMatchingDeviceSpecificRange() {
+        val reviewed = profile(listOf(NumericGameSetting(
+            "general", value = 999, minimum = 0, maximum = 999,
+            sourceLine = "General 999", ocrConfidence = CandidateConfidence.REVIEW_REQUIRED.name
+        ))).copy(captureSource = SettingsCaptureSource.USER_SCREENSHOT_REVIEW)
+        assertTrue(FreeFireSettingsProfileValidator.validate(reviewed).isEmpty())
+    }
+
     @Test fun rejectsOutOfRangeValue() {
         val issues = FreeFireSettingsProfileValidator.validate(profile(listOf(NumericGameSetting("general", 201, 0, 200))))
         assertTrue(issues.any { it.code == ProfileValidationCode.VALUE_OUT_OF_RANGE })
