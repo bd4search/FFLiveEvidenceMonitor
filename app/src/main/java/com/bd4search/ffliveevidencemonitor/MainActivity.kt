@@ -523,8 +523,11 @@ class MainActivity : ComponentActivity() {
                 annotationView.clearSelection()
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (savedRegions.isEmpty()) {
-                    Toast.makeText(this, "Add at least one control region", Toast.LENGTH_SHORT).show()
+                val validation = HudAnnotationBatchValidator.validate(
+                    savedRegions.map { (label, bounds) -> HudControlRegion(label, bounds) }
+                )
+                if (validation.isNotEmpty()) {
+                    Toast.makeText(this, validation.joinToString(" "), Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 val payload = org.json.JSONObject().apply {
