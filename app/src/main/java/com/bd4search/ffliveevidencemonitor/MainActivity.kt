@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.os.SystemClock
 import android.widget.Toast
+import android.speech.tts.TextToSpeech
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,6 +77,8 @@ class MainActivity : ComponentActivity() {
     private var pendingProfileExport: FreeFireSettingsProfile? = null
     private var pendingBundleExportId: String? = null
     private var pendingOverlayPermissionRequest = false
+    private var coachTts: TextToSpeech? = null
+    private var coachTtsReady = false
 
     override fun onResume() {
         super.onResume()
@@ -139,7 +142,8 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onOpenEvidence = { showEvidenceReports() },
-                onAsk = { question -> answerAssistantQuestion(question) }
+                onAsk = { question -> answerAssistantQuestion(question) },
+                onSpeak = { text -> speakCoachReply(text) }
             )
         }
         if (sessionClock.isRunning) {
@@ -152,7 +156,46 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
+        coachTts?.stop()
+        coachTts?.shutdown()
+        coachTts = null
         super.onDestroy()
+    }
+
+    /**
+     * Optional user-triggered speech output. Uses the Android TTS engine;
+     * offline availability depends on the voice data installed on the device.
+     * No microphone permission or audio recording is requested.
+     */
+    private fun speakCoachReply(text: String) {
+        if (text.isBlank()) return
+        val engine = coachTts
+        if (engine != null && coachTtsReady) {
+            engine.speak(text.take(3500), TextToSpeech.QUEUE_FLUSH, null, "ai4ffbd-coach")
+            return
+        }
+        if (engine != null) {
+            Toast.makeText(this, "Bengali voice is still initializing. Try again shortly.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        coachTts = TextToSpeech(this) { status ->
+            val tts = coachTts ?: return@TextToSpeech
+            if (status != TextToSpeech.SUCCESS) {
+                Toast.makeText(this, "Android speech engine is unavailable.", Toast.LENGTH_LONG).show()
+                return@TextToSpeech
+            }
+            val bangla = Locale("bn", "BD")
+            val result = tts.setLanguage(bangla)
+            coachTtsReady = result != TextToSpeech.LANG_MISSING_DATA &&
+                result != TextToSpeech.LANG_NOT_SUPPORTED
+            if (!coachTtsReady) {
+                val fallback = tts.setLanguage(Locale("bn"))
+                coachTtsReady = fallback != TextToSpeech.LANG_MISSING_DATA &&
+                    fallback != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+            if (coachTtsReady) tts.speak(text.take(3500), TextToSpeech.QUEUE_FLUSH, null, "ai4ffbd-coach")
+            else Toast.makeText(this, "Bengali voice data is not installed in the Android speech engine.", Toast.LENGTH_LONG).show()
+        }
     }
 
     /**
