@@ -32,4 +32,24 @@ class SensitivityOcrParserTest {
     @Test fun doesNotInventMissingValues() {
         assertTrue(SensitivityOcrParser.parse("General").isEmpty())
     }
+    @Test fun rejectsNegativeAndDecimalValuesInsteadOfSilentlyTruncating() {
+        assertTrue(SensitivityOcrParser.parse("General -5").isEmpty())
+        assertTrue(SensitivityOcrParser.parse("General 95.5").isEmpty())
+    }
+
+    @Test fun rejectsNumbersAttachedToLetters() {
+        assertTrue(SensitivityOcrParser.parse("General 95abc").isEmpty())
+        assertTrue(SensitivityOcrParser.parse("General abc95").isEmpty())
+    }
+
+    @Test fun acceptsZeroAndMaximumBoundary() {
+        val parsed = SensitivityOcrParser.parse("General 0\nRed Dot 200")
+        assertEquals(listOf(0, 200), parsed.map { it.value })
+    }
+
+    @Test fun retainsOriginalLineForHumanReview() {
+        val source = "General: 95 / 200"
+        assertEquals(source, SensitivityOcrParser.parse(source).single().sourceLine)
+    }
+
 }
