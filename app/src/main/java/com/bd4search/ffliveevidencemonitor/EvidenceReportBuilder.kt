@@ -11,6 +11,7 @@ data class EvidenceReport(
     val unavailableRecords: Int,
     val errorRecords: Int,
     val metrics: Map<String, List<String>>,
+    val evidenceDetails: List<String>,
     val firstRecordUtcMs: Long?,
     val lastRecordUtcMs: Long?,
     val limitations: List<String>
@@ -30,6 +31,10 @@ data class EvidenceReport(
         metrics.toSortedMap().forEach { (metric, values) ->
             appendLine("- **$metric**: ${values.joinToString()}")
         }
+        appendLine()
+        appendLine("## Evidence provenance")
+        if (evidenceDetails.isEmpty()) appendLine("- No evidence records.")
+        evidenceDetails.forEach { appendLine("- $it") }
         appendLine()
         appendLine("## Interpretation limits")
         limitations.forEach { appendLine("- $it") }
@@ -63,6 +68,10 @@ object EvidenceReportBuilder {
             unavailableRecords = ordered.count { it.status == EvidenceStatus.UNAVAILABLE },
             errorRecords = ordered.count { it.status == EvidenceStatus.ERROR },
             metrics = metrics,
+            evidenceDetails = ordered.map { record ->
+                val value = record.value?.let { raw -> listOfNotNull(raw, record.unit).joinToString(" ") } ?: "no value"
+                "ID ${record.evidenceId}; ${record.metric}; $value; status ${record.status}; source ${record.source}; method ${record.method}; UTC ms ${record.timestampUtcMs}"
+            },
             firstRecordUtcMs = ordered.firstOrNull()?.timestampUtcMs,
             lastRecordUtcMs = ordered.lastOrNull()?.timestampUtcMs,
             limitations = limitations
